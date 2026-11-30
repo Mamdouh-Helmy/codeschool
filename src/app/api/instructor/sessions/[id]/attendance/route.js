@@ -330,7 +330,7 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    // ✅ NEW: الموقوفين يتشالوا من الطلب بدل ما نرفضه كله
+    // ✅ الموقوفين يتشالوا من الطلب بدل ما نرفضه كله
     const pausedIds = await getPausedStudentIds(
       session.groupId._id,
       attendanceRecords.map((r) => r.studentId),
@@ -358,7 +358,6 @@ export async function PATCH(req, { params }) {
 
     // ✅ الحصة التعويضية: بيتسجل الحضور عادي بس من غير أي خصم/refund/تنبيهات رصيد
     const isComplimentarySession = session.isComplimentary === true;
-    // ✅ مدة السيشن الفعلية
     const sessionHours = getSessionHours(session);
 
     console.log(`📋 [Attendance PATCH] Session ${id} | isComplimentary: ${isComplimentarySession} | hours: ${sessionHours}`);
@@ -375,6 +374,7 @@ export async function PATCH(req, { params }) {
 
     const results = [];
     const notifyList = [];
+    const creditFailures = []; // حالات فشل الخصم/الاسترجاع + الخصم الجزئي
 
     for (const record of attendanceRecords) {
       const { studentId, status: newStatus } = record;
@@ -398,6 +398,7 @@ export async function PATCH(req, { params }) {
       if (isComplimentarySession) creditAction = "skipped_complimentary";
 
       const student = studentMap[studentId];
+      const studentName = student?.personalInfo?.fullName || "";
       const creditPayload = {
         hours: sessionHours,
         sessionId: id,
@@ -406,22 +407,73 @@ export async function PATCH(req, { params }) {
         groupName: session.groupId?.name || "",
       };
 
+      let deductedHours = 0; // ✅ اللي اتخصم فعلاً (ممكن يكون أقل من مدة السيشن)
+
       if (student && creditAction === "deduct") {
-        await student.deductCreditHours({
+        const r = await student.deductCreditHours({
           ...creditPayload,
           attendanceStatus: newStatus,
           notes: `Attendance: ${oldStatus || "none"} → ${newStatus}`,
+          allowPartial: true, // ✅ جديد: اخصم المتبقي لو الرصيد أقل من السيشن
         });
+
+        if (!r?.success) {
+          creditAction = "deduct_failed";
+          creditFailures.push({
+            studentId,
+            studentName,
+            action: "deduct",
+            reason: r?.error || "Unknown error",
+            remainingHours: r?.remainingHours ?? 0,
+            requiredHours: sessionHours,
+          });
+          console.warn(`⚠️ [Credit] Deduct failed for ${studentId}: ${r?.error}`);
+        } else {
+          deductedHours = r.deductedHours ?? sessionHours;
+
+          // ✅ جديد: الخصم نجح لكن جزئي
+          if (r.partial) {
+            creditFailures.push({
+              studentId,
+              studentName,
+              action: "deduct_partial",
+              reason: `Only ${r.deductedHours}h of ${r.requestedHours}h deducted`,
+              remainingHours: 0,
+              requiredHours: sessionHours,
+            });
+            console.warn(`⚠️ [Credit] Partial deduct for ${studentId}: ${r.deductedHours}/${r.requestedHours}h`);
+          }
+        }
       } else if (student && creditAction === "refund") {
-        await student.addCreditHours({
+        const r = await student.addCreditHours({
           ...creditPayload,
           reason: `Attendance changed: ${oldStatus} → ${newStatus}`,
         });
+
+        if (!r?.success) {
+          creditAction = "refund_failed";
+          creditFailures.push({
+            studentId,
+            studentName,
+            action: "refund",
+            reason: r?.error || "Unknown error",
+            remainingHours: student.creditSystem?.currentPackage?.remainingHours ?? 0,
+            requiredHours: sessionHours,
+          });
+          console.warn(`⚠️ [Credit] Refund failed for ${studentId}: ${r?.error}`);
+        }
       } else if (student && creditAction === "skipped_complimentary") {
         console.log(`🎁 [Make-up] Skipping credit deduction for student ${studentId}`);
       }
 
-      results.push({ studentId, oldStatus, newStatus, action: "updated", creditAction });
+      results.push({
+        studentId,
+        oldStatus,
+        newStatus,
+        action: "updated",
+        creditAction,
+        deductedHours, // ✅ جديد
+      });
 
       if (NOTIFY_STATUSES.includes(newStatus)) {
         notifyList.push({ studentId, status: newStatus });
@@ -433,13 +485,15 @@ export async function PATCH(req, { params }) {
 
     if (!isComplimentarySession) {
       for (const record of results) {
+        // بس اللي الخصم نجح فعلاً (deduct_failed مش هيدخل هنا)
         if (record.action !== "updated" || record.creditAction !== "deduct") continue;
 
         const student = studentMap[record.studentId];
         if (!student?.creditSystem?.currentPackage) continue;
 
         const remainingHours = student.creditSystem.currentPackage.remainingHours || 0;
-        const previousBalance = remainingHours + sessionHours;
+        // ✅ مصحّح: الرصيد السابق = المتبقي + اللي اتخصم فعلاً (مش مدة السيشن)
+        const previousBalance = remainingHours + (record.deductedHours || sessionHours);
         const base = { studentId: record.studentId, student, remainingHours };
 
         const alertType = getBalanceAlertType({
@@ -449,10 +503,8 @@ export async function PATCH(req, { params }) {
         });
 
         if (alertType === "4h") {
-          // باقي سيشن واحدة
           lowBalanceStudents.push({ ...base, alertType: "4h" });
         } else if (alertType === "2h") {
-          // الباقة خلصت
           lowBalanceStudents.push({ ...base, remainingHours: 0, alertType: "2h" });
           zeroBalanceStudents.push({ ...base, remainingHours: 0 });
         }
@@ -516,6 +568,7 @@ export async function PATCH(req, { params }) {
         results,
         skippedPaused,
         creditUpdates: {
+          failures: creditFailures,
           lowBalanceAlerts: lowBalanceStudents.length,
           zeroBalanceAlerts: zeroBalanceStudents.length,
         },

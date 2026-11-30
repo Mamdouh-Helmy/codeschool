@@ -26,13 +26,18 @@ import {
   sendLowBalanceAlerts,
   disableZeroBalanceNotifications,
 } from "../../../../services/groupAutomation";
-import { getPausedStudentIds, notPausedInGroup } from "../../../../services/holdGuard";
-import { getSessionHours, getBalanceAlertType } from "../../../../services/sessionCredit";
+import {
+  getPausedStudentIds,
+  notPausedInGroup,
+} from "../../../../services/holdGuard";
+import {
+  getSessionHours,
+  getBalanceAlertType,
+} from "../../../../services/sessionCredit";
 import mongoose from "mongoose";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ✅ HOLD GUARD — منطق مركزي واحد
@@ -134,7 +139,7 @@ export async function POST(req, { params }) {
     const group = session.groupId;
 
     // ═══════════════════════════════════════════════════════════════════
-    // ✅ ARCHIVE GUARD — الجروب المؤرشف مينفعش يتسجل فيه حضور
+    // ✅ ARCHIVE GUARD
     // ═══════════════════════════════════════════════════════════════════
     if (group?.isArchived) {
       return NextResponse.json(
@@ -148,7 +153,7 @@ export async function POST(req, { params }) {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    // ✅ HOLD GUARD — منع تسجيل الحضور على سيشن مقفولة
+    // ✅ HOLD GUARD
     // ═══════════════════════════════════════════════════════════════════
     if (group?.hold?.isHeld) {
       const allSessions = await Session.find({
@@ -176,7 +181,7 @@ export async function POST(req, { params }) {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    // ✅ NEW: الطلبة الموقوفين في الجروب مالهمش حضور ولا خصم
+    // ✅ الطلبة الموقوفين في الجروب مالهمش حضور ولا خصم
     // ═══════════════════════════════════════════════════════════════════
     const pausedIds = await getPausedStudentIds(group._id);
     const activeAttendance = (attendance || []).filter(
@@ -186,8 +191,7 @@ export async function POST(req, { params }) {
       .filter((r) => pausedIds.has(String(r.studentId)))
       .map((r) => String(r.studentId));
 
-    // ✅ الحصة التعويضية (Makeup) — بيتسجل الحضور عادي، بس من غير أي
-    // خصم من رصيد الطالب خالص.
+    // ✅ الحصة التعويضية — حضور عادي من غير خصم
     const isComplimentary = !!session.isComplimentary;
 
     // ── مين اللي أصلاً متسجل له حضور في السيشن دي قبل الحفظة الحالية ─────────
@@ -196,10 +200,11 @@ export async function POST(req, { params }) {
     );
 
     const creditDeductions = [];
+    const creditFailures = []; // ✅ جديد
     const lowBalanceStudents = [];
     const zeroBalanceStudents = [];
 
-    // ✅ مدة السيشن الفعلية (From → To) بدل 2 ساعة ثابتة
+    // ✅ مدة السيشن الفعلية (From → To)
     const sessionHours = getSessionHours(session);
 
     for (const record of activeAttendance) {
@@ -209,7 +214,7 @@ export async function POST(req, { params }) {
       // ✅ لو الطالب ده أصلاً متسجل له حضور في السيشن دي من قبل → متلمسش الرصيد
       if (alreadyRecordedStudentIds.has(studentId)) continue;
 
-      // ✅ الحصة التعويضية: نسجل الحضور من غير أي خصم ولا تنبيهات رصيد
+      // ✅ الحصة التعويضية: من غير خصم ولا تنبيهات رصيد
       if (isComplimentary) continue;
 
       // ✅ أول مرة يتسجل له حضور في السيشن دي → اخصم مدة السيشن
@@ -224,23 +229,51 @@ export async function POST(req, { params }) {
         groupName: group.name,
         attendanceStatus: newStatus,
         notes: `Attendance recorded: ${newStatus}`,
+        allowPartial: true, // ✅ جديد: اخصم المتبقي لو الرصيد أقل من السيشن
       });
 
-      if (!deductionResult.success) continue;
+      const studentName = student.personalInfo?.fullName || "";
+
+      if (!deductionResult.success) {
+        // ✅ بدل الفشل الصامت: نسجله عشان يظهر للأدمن
+        creditFailures.push({
+          studentId,
+          studentName,
+          action: "deduct",
+          reason: deductionResult.error,
+          remainingHours: deductionResult.remainingHours ?? 0,
+          requiredHours: sessionHours,
+        });
+        continue;
+      }
+
+      // ✅ لو الخصم كان جزئي نسجله كتنبيه
+      if (deductionResult.partial) {
+        creditFailures.push({
+          studentId,
+          studentName,
+          action: "deduct_partial",
+          reason: `Only ${deductionResult.deductedHours}h of ${deductionResult.requestedHours}h deducted`,
+          remainingHours: 0,
+          requiredHours: sessionHours,
+        });
+      }
 
       const remainingHours = deductionResult.remainingHours;
+      const deductedHours = deductionResult.deductedHours ?? sessionHours;
 
       creditDeductions.push({
         studentId,
         action: "deduct",
-        hoursDeducted: sessionHours,
+        hoursDeducted: deductedHours,
         remainingHours,
+        partial: !!deductionResult.partial,
         reason: `First record for this session: ${newStatus}`,
       });
 
-      const previousBalance = remainingHours + sessionHours;
+      // ✅ مصحّح: الرصيد السابق = المتبقي + اللي اتخصم فعلاً (مش مدة السيشن)
+      const previousBalance = remainingHours + deductedHours;
 
-      // ✅ التوقيت بيتحسب من مدة السيشن وعدد السيشنات المتبقية
       const alertType = getBalanceAlertType({
         previousBalance,
         remainingHours,
@@ -268,7 +301,6 @@ export async function POST(req, { params }) {
     }
 
     // ── إرسال تنبيهات الرصيد المنخفض ────────────────────────────────────────
-    // ✅ بنمرر id السيشن عشان الـ guards (Hold/أرشيف/موقوف) تشتغل
     if (lowBalanceStudents.length > 0) {
       try {
         await sendLowBalanceAlerts(lowBalanceStudents, id);
@@ -349,6 +381,7 @@ export async function POST(req, { params }) {
       isComplimentary,
       creditUpdates: {
         deductions: creditDeductions,
+        failures: creditFailures, // ✅ جديد
         lowBalanceAlerts: lowBalanceStudents.length,
         zeroBalanceAlerts: zeroBalanceStudents.length,
       },
@@ -367,6 +400,7 @@ export async function POST(req, { params }) {
     );
   }
 }
+
 
 export async function GET(req, { params }) {
   try {

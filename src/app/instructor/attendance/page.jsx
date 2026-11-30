@@ -76,6 +76,21 @@ function fmtTime(time, isAr) {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+function formatCreditWarning(f, isAr) {
+  const name = f.studentName || (isAr ? "طالب" : "Student");
+  if (f.action === "deduct_partial") {
+    return isAr
+      ? `${name}: الرصيد ماكفاش السيشن، اتخصم المتبقي والرصيد بقى 0`
+      : `${name}: balance was short, remainder deducted, balance is now 0`;
+  }
+  if (f.action === "refund") {
+    return isAr ? `${name}: فشل استرجاع الساعات` : `${name}: refund failed`;
+  }
+  return isAr
+    ? `${name}: الرصيد مش كفاية، الحضور اتسجل بس الساعات ماتخصمتش`
+    : `${name}: insufficient balance, attendance saved but no hours deducted`;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Small shared components
 // ═══════════════════════════════════════════════════════════════════════════
@@ -571,6 +586,7 @@ function InstructorAttendancePage() {
   const [error, setError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [creditWarnings, setCreditWarnings] = useState([]);
   const [fly, setFly] = useState({ w: 1200, h: 800 });
 
   const [sessionData, setSessionData] = useState(null);
@@ -652,9 +668,10 @@ function InstructorAttendancePage() {
   // تحويل تلقائي بعد النجاح (مع cleanup)
   useEffect(() => {
     if (!success) return;
-    const id = setTimeout(() => router.push(`/instructor/evaluation?session=${sessionId}`), REDIRECT_DELAY);
+    const delay = creditWarnings.length > 0 ? 7000 : REDIRECT_DELAY;
+    const id = setTimeout(() => router.push(`/instructor/evaluation?session=${sessionId}`), delay);
     return () => clearTimeout(id);
-  }, [success, router, sessionId]);
+  }, [success, router, sessionId, creditWarnings]);
 
   // ── Phase 1: roll call ─────────────────────────────────────────────────────
   const sendLateNotification = useCallback(async (studentId) => {
@@ -730,8 +747,9 @@ function InstructorAttendancePage() {
   const handleSubmit = useCallback(async () => {
     if (Object.keys(attendance).length === 0) return;
 
-    const finish = () => {
+    const finish = (warnings = []) => {
       setFly({ w: window.innerWidth, h: window.innerHeight });
+      setCreditWarnings(warnings);
       setSuccess(true);
     };
 
@@ -758,7 +776,9 @@ function InstructorAttendancePage() {
 
       if (data.success) {
         savedStatusRef.current = { ...attendance };
-        finish();
+        // ✅ جديد: تحذيرات الرصيد (فشل الخصم / خصم جزئي)
+        const failures = data.data?.creditUpdates?.failures || [];
+        finish(failures.map((f) => formatCreditWarning(f, isArRef.current)));
       } else {
         setSubmitError(data.error || t("فشل حفظ الحضور", "Failed to save attendance"));
       }
@@ -868,6 +888,22 @@ function InstructorAttendancePage() {
         </div>
       </div>
     );
+  }
+
+  {
+    creditWarnings.length > 0 && (
+      <div className="mt-5 mx-auto max-w-sm text-start bg-white/15 border border-white/30 rounded-2xl p-3 space-y-1.5">
+        <p className="text-xs font-black text-[#feaf00]">
+          {t("تنبيه: مشكلة في رصيد بعض الطلاب", "Heads-up: balance issue for some students")}
+        </p>
+        {creditWarnings.map((w, i) => (
+          <p key={i} className="text-[11px] text-white/90 leading-relaxed">• {w}</p>
+        ))}
+        <p className="text-[11px] text-white/70">
+          {t("برجاء إبلاغ الإدارة لتجديد الباقة.", "Please let the admin know to renew the package.")}
+        </p>
+      </div>
+    )
   }
 
   // ─── Main render ───────────────────────────────────────────────────────────

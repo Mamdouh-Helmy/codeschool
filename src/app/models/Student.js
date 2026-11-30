@@ -179,6 +179,8 @@ const whatsappMessageSchema = new mongoose.Schema(
       alertType: String,
       sentFromInstance: String,
       instanceKey: String,
+      moduleIndex: Number,  
+      moduleTitle: String,
     },
     error: { type: String },
     errorDetails: { stack: String, code: String, message: String },
@@ -1069,16 +1071,33 @@ StudentSchema.methods.endCreditException = async function (exceptionId) {
   }
 };
 
+
 // ✅ خصم ساعات من الرصيد
 // 🆕 دلوقتي دي كمان مسؤولة عن تفعيل بداية عدّ الإسكرو (14 يوم) على فاتورة
 // الجروب ده — أول ما يحصل أول خصم ساعات فعلي للطالب في الجروب، بغض النظر
 // تمامًا عن حالة الحضور (present/absent/late/excused) — لأن المهم إن السيشن
 // "اتسحبت" (اتخصم منها ساعات)، مش إن الطالب حضر بالفعل.
+// 🆕 allowPartial: لو true والرصيد أقل من المطلوب (لكن أكبر من صفر)، بنخصم
+// المتبقي كله بدل ما نفشل. الافتراضي false عشان باقي الأماكن (خصم يدوي...)
+// تفضل شغالة زي ما كانت.
 StudentSchema.methods.deductCreditHours = async function (deductionData) {
   try {
     const effectiveRemaining = this.getEffectiveRemainingHours();
+    const requestedHours = deductionData.hours;
 
-    if (effectiveRemaining < deductionData.hours) {
+    // رصيد صفر: مفيش حاجة تتخصم أصلاً
+    if (effectiveRemaining <= 0) {
+      return {
+        success: false,
+        error: "Insufficient hours. Remaining: 0",
+        remainingHours: 0,
+        canProceed: false,
+      };
+    }
+
+    // رصيد أقل من المطلوب: لو الـ caller سمح بالجزئي نخصم المتبقي، وإلا نفشل زي زمان
+    const isPartial = effectiveRemaining < requestedHours;
+    if (isPartial && !deductionData.allowPartial) {
       return {
         success: false,
         error: `Insufficient hours. Remaining: ${effectiveRemaining}`,
@@ -1087,7 +1106,9 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
       };
     }
 
-    let hoursToDeduct = deductionData.hours;
+    const actualHours = isPartial ? effectiveRemaining : requestedHours;
+
+    let hoursToDeduct = actualHours;
     let deductedFromExceptions = 0;
     let deductedFromPackage = 0;
 
@@ -1153,7 +1174,7 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
     if (hoursToDeduct > 0) {
       return {
         success: false,
-        error: `Insufficient hours. Could only deduct ${deductionData.hours - hoursToDeduct} out of ${deductionData.hours}`,
+        error: `Insufficient hours. Could only deduct ${actualHours - hoursToDeduct} out of ${actualHours}`,
         remainingHours: this.getEffectiveRemainingHours(),
         canProceed: false,
       };
@@ -1163,7 +1184,7 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
       this.creditSystem.usageHistory = [];
     }
 
-    // ✅ NEW: نتأكد قبل ما نضيف السجل الجديد هل ده أول خصم ساعات للطالب في
+    // ✅ نتأكد قبل ما نضيف السجل الجديد هل ده أول خصم ساعات للطالب في
     // الجروب ده — لو كذلك، ده اللي هيفعّل بداية عدّ الإسكرو على فاتورة الجروب
     const isFirstUsageForGroup = deductionData.groupId
       ? !this.creditSystem.usageHistory.some(
@@ -1177,12 +1198,14 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
       sessionId: deductionData.sessionId || null,
       groupId: deductionData.groupId || null,
       date: new Date(),
-      hoursDeducted: deductionData.hours,
+      hoursDeducted: actualHours,
       sessionTitle: deductionData.sessionTitle || "Session",
       groupName: deductionData.groupName || "Group",
       attendanceStatus: deductionData.attendanceStatus || "present",
       exceptionId: deductionData.exceptionId,
-      notes: deductionData.notes || "",
+      notes: isPartial
+        ? `${deductionData.notes || ""} [partial: ${actualHours}h of ${requestedHours}h]`.trim()
+        : deductionData.notes || "",
       deductedFromExceptions,
       deductedFromPackage,
     };
@@ -1190,7 +1213,7 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
     this.creditSystem.usageHistory.push(usageRecord);
 
     this.creditSystem.stats.totalHoursUsed =
-      (this.creditSystem.stats.totalHoursUsed || 0) + deductionData.hours;
+      (this.creditSystem.stats.totalHoursUsed || 0) + actualHours;
     this.creditSystem.stats.totalHoursRemaining =
       this.getEffectiveRemainingHours();
     this.creditSystem.stats.totalSessionsAttended =
@@ -1199,7 +1222,7 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
 
     await this.save({ validateModifiedOnly: true });
 
-    // ✅ NEW: تفعيل بداية الإسكرو (14 يوم) لو ده أول سيشن بتتخصم منها ساعات
+    // ✅ تفعيل بداية الإسكرو (14 يوم) لو ده أول سيشن بتتخصم منها ساعات
     // في الجروب ده — بأي حالة حضور. العملية غير حرجة: لو فشلت متأثرش على
     // نجاح خصم الساعات نفسه.
     if (isFirstUsageForGroup && deductionData.groupId) {
@@ -1219,6 +1242,9 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
 
     return {
       success: true,
+      partial: isPartial,
+      requestedHours,
+      deductedHours: actualHours,
       remainingHours: this.getEffectiveRemainingHours(),
       deductedFromExceptions,
       deductedFromPackage,
@@ -1229,6 +1255,7 @@ StudentSchema.methods.deductCreditHours = async function (deductionData) {
     return { success: false, error: error.message };
   }
 };
+
 
 // ✅ إضافة ساعات للرصيد (استرجاع)
 StudentSchema.methods.addCreditHours = async function (addData) {

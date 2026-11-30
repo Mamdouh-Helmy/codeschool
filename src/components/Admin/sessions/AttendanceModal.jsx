@@ -289,6 +289,29 @@ function HoldLockNotice({ isRTL, holdInfo }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
+
+// ✅ بيحوّل فشل/جزئي الخصم لرسالة مفهومة للأدمن
+function formatCreditFailure(f, isRTL) {
+  const name = f.studentName || (isRTL ? "طالب" : "Student");
+  const left = f.remainingHours ?? 0;
+  const need = f.requiredHours ?? 0;
+
+  if (f.action === "deduct_partial") {
+    return isRTL
+      ? `⚠️ ${name}: رصيده ماكفاش السيشن (${need}h). اتخصم المتبقي بس والرصيد بقى 0. جدّد الباقة.`
+      : `⚠️ ${name}: balance was less than the session (${need}h). Only the remainder was deducted; balance is now 0. Please renew.`;
+  }
+  if (f.action === "refund") {
+    return isRTL
+      ? `⚠️ ${name}: فشل استرجاع الساعات.`
+      : `⚠️ ${name}: failed to refund hours.`;
+  }
+  return isRTL
+    ? `⚠️ ${name}: الرصيد (${left}h) مش كفاية، الحضور اتسجل بس الساعات ماتخصمتش. جدّد الباقة.`
+    : `⚠️ ${name}: balance (${left}h) is not enough. Attendance saved but no hours were deducted. Please renew.`;
+}
+
+
 export default function AttendanceModal({
   session,
   attendanceData,
@@ -487,27 +510,27 @@ export default function AttendanceModal({
         // ✅ للطالب البالغ: نستخدم قوالب _adult + recipientType = student
         const typeMap = isAdult
           ? {
-              absent: "absence_notification_adult",
-              late: "late_notification_adult",
-              excused: "excused_notification_adult",
-            }
+            absent: "absence_notification_adult",
+            late: "late_notification_adult",
+            excused: "excused_notification_adult",
+          }
           : {
-              absent: "absence_notification",
-              late: "late_notification",
-              excused: "excused_notification",
-            };
+            absent: "absence_notification",
+            late: "late_notification",
+            excused: "excused_notification",
+          };
 
         const nameMap = isAdult
           ? {
-              absent: "Absence Notification — Adult",
-              late: "Late Notification — Adult",
-              excused: "Excused Absence Notification — Adult",
-            }
+            absent: "Absence Notification — Adult",
+            late: "Late Notification — Adult",
+            excused: "Excused Absence Notification — Adult",
+          }
           : {
-              absent: "Absence Notification",
-              late: "Late Notification",
-              excused: "Excused Absence Notification",
-            };
+            absent: "Absence Notification",
+            late: "Late Notification",
+            excused: "Excused Absence Notification",
+          };
 
         const templateType = typeMap[status];
         const recipientType = isAdult ? "student" : "guardian";
@@ -539,24 +562,24 @@ export default function AttendanceModal({
           // ✅ قائمة المتغيرات بتختلف حسب النوع
           const varsList = isAdult
             ? [
-                { key: "studentSalutation", label: "Student Salutation" },
-                { key: "studentName", label: "Student Name" },
-                { key: "status", label: "Attendance Status" },
-                { key: "sessionName", label: "Session Name" },
-                { key: "date", label: "Date" },
-                { key: "time", label: "Time" },
-                { key: "enrollmentNumber", label: "Enrollment Number" },
-              ]
+              { key: "studentSalutation", label: "Student Salutation" },
+              { key: "studentName", label: "Student Name" },
+              { key: "status", label: "Attendance Status" },
+              { key: "sessionName", label: "Session Name" },
+              { key: "date", label: "Date" },
+              { key: "time", label: "Time" },
+              { key: "enrollmentNumber", label: "Enrollment Number" },
+            ]
             : [
-                { key: "guardianSalutation", label: "Guardian Salutation" },
-                { key: "studentName", label: "Student Name" },
-                { key: "childTitle", label: "Son / Daughter" },
-                { key: "status", label: "Attendance Status" },
-                { key: "sessionName", label: "Session Name" },
-                { key: "date", label: "Date" },
-                { key: "time", label: "Time" },
-                { key: "enrollmentNumber", label: "Enrollment Number" },
-              ];
+              { key: "guardianSalutation", label: "Guardian Salutation" },
+              { key: "studentName", label: "Student Name" },
+              { key: "childTitle", label: "Son / Daughter" },
+              { key: "status", label: "Attendance Status" },
+              { key: "sessionName", label: "Session Name" },
+              { key: "date", label: "Date" },
+              { key: "time", label: "Time" },
+              { key: "enrollmentNumber", label: "Enrollment Number" },
+            ];
 
           saveRes = await fetch("/api/message-templates", {
             method: "POST",
@@ -670,31 +693,31 @@ export default function AttendanceModal({
     (isAdult) =>
       isAdult
         ? [
-            { key: "{studentSalutation}", label: isRTL ? "تحية الطالب" : "Student Salutation", icon: "👤" },
-            { key: "{studentName}", label: isRTL ? "اسم الطالب" : "Student Name", icon: "👶" },
-            { key: "{status}", label: isRTL ? "حالة الحضور" : "Attendance Status", icon: "📊" },
-            { key: "{attendanceStatus}", label: isRTL ? "حالة الحضور (بديل)" : "Attendance (alt)", icon: "📊" },
-            { key: "{sessionName}", label: isRTL ? "اسم الجلسة" : "Session Name", icon: "📘" },
-            { key: "{date}", label: isRTL ? "التاريخ" : "Date", icon: "📅" },
-            { key: "{time}", label: isRTL ? "الوقت" : "Time", icon: "⏰" },
-            { key: "{enrollmentNumber}", label: isRTL ? "الرقم التعريفي" : "Enrollment No.", icon: "🔢" },
-            { key: "{groupName}", label: isRTL ? "اسم المجموعة" : "Group Name", icon: "👥" },
-            { key: "{meetingLink}", label: isRTL ? "رابط الجلسة" : "Meeting Link", icon: "🔗" },
-          ]
+          { key: "{studentSalutation}", label: isRTL ? "تحية الطالب" : "Student Salutation", icon: "👤" },
+          { key: "{studentName}", label: isRTL ? "اسم الطالب" : "Student Name", icon: "👶" },
+          { key: "{status}", label: isRTL ? "حالة الحضور" : "Attendance Status", icon: "📊" },
+          { key: "{attendanceStatus}", label: isRTL ? "حالة الحضور (بديل)" : "Attendance (alt)", icon: "📊" },
+          { key: "{sessionName}", label: isRTL ? "اسم الجلسة" : "Session Name", icon: "📘" },
+          { key: "{date}", label: isRTL ? "التاريخ" : "Date", icon: "📅" },
+          { key: "{time}", label: isRTL ? "الوقت" : "Time", icon: "⏰" },
+          { key: "{enrollmentNumber}", label: isRTL ? "الرقم التعريفي" : "Enrollment No.", icon: "🔢" },
+          { key: "{groupName}", label: isRTL ? "اسم المجموعة" : "Group Name", icon: "👥" },
+          { key: "{meetingLink}", label: isRTL ? "رابط الجلسة" : "Meeting Link", icon: "🔗" },
+        ]
         : [
-            { key: "{guardianSalutation}", label: isRTL ? "تحية ولي الأمر (كاملة)" : "Guardian Salutation", icon: "👤" },
-            { key: "{guardianName}", label: isRTL ? "اسم ولي الأمر" : "Guardian Name", icon: "👤" },
-            { key: "{studentName}", label: isRTL ? "اسم الطالب" : "Student Name", icon: "👶" },
-            { key: "{childTitle}", label: isRTL ? "ابنك / ابنتك" : "Son / Daughter", icon: "👪" },
-            { key: "{status}", label: isRTL ? "حالة الحضور" : "Attendance Status", icon: "📊" },
-            { key: "{attendanceStatus}", label: isRTL ? "حالة الحضور (بديل)" : "Attendance (alt)", icon: "📊" },
-            { key: "{sessionName}", label: isRTL ? "اسم الجلسة" : "Session Name", icon: "📘" },
-            { key: "{date}", label: isRTL ? "التاريخ" : "Date", icon: "📅" },
-            { key: "{time}", label: isRTL ? "الوقت" : "Time", icon: "⏰" },
-            { key: "{enrollmentNumber}", label: isRTL ? "الرقم التعريفي" : "Enrollment No.", icon: "🔢" },
-            { key: "{groupName}", label: isRTL ? "اسم المجموعة" : "Group Name", icon: "👥" },
-            { key: "{meetingLink}", label: isRTL ? "رابط الجلسة" : "Meeting Link", icon: "🔗" },
-          ],
+          { key: "{guardianSalutation}", label: isRTL ? "تحية ولي الأمر (كاملة)" : "Guardian Salutation", icon: "👤" },
+          { key: "{guardianName}", label: isRTL ? "اسم ولي الأمر" : "Guardian Name", icon: "👤" },
+          { key: "{studentName}", label: isRTL ? "اسم الطالب" : "Student Name", icon: "👶" },
+          { key: "{childTitle}", label: isRTL ? "ابنك / ابنتك" : "Son / Daughter", icon: "👪" },
+          { key: "{status}", label: isRTL ? "حالة الحضور" : "Attendance Status", icon: "📊" },
+          { key: "{attendanceStatus}", label: isRTL ? "حالة الحضور (بديل)" : "Attendance (alt)", icon: "📊" },
+          { key: "{sessionName}", label: isRTL ? "اسم الجلسة" : "Session Name", icon: "📘" },
+          { key: "{date}", label: isRTL ? "التاريخ" : "Date", icon: "📅" },
+          { key: "{time}", label: isRTL ? "الوقت" : "Time", icon: "⏰" },
+          { key: "{enrollmentNumber}", label: isRTL ? "الرقم التعريفي" : "Enrollment No.", icon: "🔢" },
+          { key: "{groupName}", label: isRTL ? "اسم المجموعة" : "Group Name", icon: "👥" },
+          { key: "{meetingLink}", label: isRTL ? "رابط الجلسة" : "Meeting Link", icon: "🔗" },
+        ],
     [isRTL]
   );
 
@@ -864,6 +887,16 @@ export default function AttendanceModal({
       const json = await res.json();
       if (json.success) {
         toast.success(isRTL ? "تم حفظ الحضور بنجاح ✅" : "Attendance saved ✅");
+
+        // ✅ جديد: تنبيهات الرصيد (فشل الخصم / خصم جزئي)
+        const failures = json.creditUpdates?.failures || [];
+        failures.forEach((f) =>
+          toast(formatCreditFailure(f, isRTL), {
+            duration: 12000,
+            icon: f.action === "deduct_partial" ? "🟠" : "🔴",
+          })
+        );
+
         onClose();
         onRefresh();
       } else {
@@ -916,8 +949,8 @@ export default function AttendanceModal({
         disabled={saving || sessionLocked}
         title={sessionLocked ? (isRTL ? "السيشن مقفولة بسبب الـ Hold" : "Session locked due to hold") : ""}
         className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition-colors ${sessionLocked
-            ? "cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-white/5 dark:text-slate-500"
-            : "bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
+          ? "cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-white/5 dark:text-slate-500"
+          : "bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60"
           }`}
       >
         {saving ? (
@@ -1010,8 +1043,8 @@ export default function AttendanceModal({
             <div
               key={studentId}
               className={`overflow-hidden rounded-xl border transition-colors ${sessionLocked
-                  ? "border-amber-200 dark:border-amber-500/20"
-                  : "border-slate-200 dark:border-white/10"
+                ? "border-amber-200 dark:border-amber-500/20"
+                : "border-slate-200 dark:border-white/10"
                 } ${effectiveLocked ? "opacity-70" : ""}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 dark:bg-transparent">
@@ -1024,11 +1057,10 @@ export default function AttendanceModal({
 
                     {/* ✅ بادج نوع الطالب */}
                     <span
-                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                        isAdultStudent
+                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${isAdultStudent
                           ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
                           : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                      }`}
+                        }`}
                     >
                       {isAdultStudent ? "🧑 Adults" : "🧒 Kids"}
                     </span>
@@ -1066,12 +1098,12 @@ export default function AttendanceModal({
                     {student.creditSystem?.currentPackage && (
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${remainingHours <= 0
-                            ? "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400"
-                            : remainingHours <= 2
-                              ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
-                              : remainingHours <= 5
-                                ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
-                                : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
+                          ? "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400"
+                          : remainingHours <= 2
+                            ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
+                            : remainingHours <= 5
+                              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
+                              : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
                           }`}
                       >
                         <Clock className="h-3 w-3" /> {remainingHours}h
@@ -1114,31 +1146,27 @@ export default function AttendanceModal({
               )}
 
               {!effectiveLocked && needsMessage && (
-                <div className={`space-y-4 border-t p-4 ${
-                  isAdultStudent
+                <div className={`space-y-4 border-t p-4 ${isAdultStudent
                     ? "border-indigo-100 bg-indigo-50/50 dark:border-indigo-500/10 dark:bg-indigo-500/5"
                     : "border-violet-100 bg-violet-50/50 dark:border-violet-500/10 dark:bg-violet-500/5"
-                }`}>
+                  }`}>
                   <div className="flex items-start gap-3">
-                    <MessageCircle className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      isAdultStudent ? "text-indigo-500" : "text-violet-500"
-                    }`} />
+                    <MessageCircle className={`mt-0.5 h-4 w-4 shrink-0 ${isAdultStudent ? "text-indigo-500" : "text-violet-500"
+                      }`} />
                     <div className="flex-1 space-y-3">
                       <div className="flex items-center justify-between">
-                        <h4 className={`text-sm font-semibold ${
-                          isAdultStudent
+                        <h4 className={`text-sm font-semibold ${isAdultStudent
                             ? "text-indigo-900 dark:text-indigo-200"
                             : "text-violet-900 dark:text-violet-200"
-                        }`}>
+                          }`}>
                           {/* ✅ العنوان بيتغير حسب نوع الطالب */}
                           {isAdultStudent
                             ? (isRTL ? "رسالة للطالب" : "Message for student")
                             : (isRTL ? "رسالة لولي الأمر" : "Message for guardian")}
-                          <span className={`font-normal ${
-                            isAdultStudent
+                          <span className={`font-normal ${isAdultStudent
                               ? "text-indigo-600 dark:text-indigo-400"
                               : "text-violet-600 dark:text-violet-400"
-                          }`}>
+                            }`}>
                             {" "}
                             (
                             {isAdultStudent
@@ -1150,22 +1178,20 @@ export default function AttendanceModal({
                         <button
                           onClick={() => resetToDefaultTemplate(studentId)}
                           disabled={loadingTemplates[studentId]}
-                          className={`flex items-center gap-1 rounded-md border bg-white px-2 py-1 text-[11px] font-medium dark:bg-white/5 ${
-                            isAdultStudent
+                          className={`flex items-center gap-1 rounded-md border bg-white px-2 py-1 text-[11px] font-medium dark:bg-white/5 ${isAdultStudent
                               ? "border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/20 dark:text-indigo-300"
                               : "border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-500/20 dark:text-violet-300"
-                          }`}
+                            }`}
                         >
                           <RefreshCw className={`h-3 w-3 ${loadingTemplates[studentId] ? "animate-spin" : ""}`} />
                           {isRTL ? "استعادة" : "Reset"}
                         </button>
                       </div>
 
-                      <div className={`space-y-1 rounded-lg border bg-white p-2.5 text-xs dark:bg-white/5 ${
-                        isAdultStudent
+                      <div className={`space-y-1 rounded-lg border bg-white p-2.5 text-xs dark:bg-white/5 ${isAdultStudent
                           ? "border-indigo-100 dark:border-indigo-500/10"
                           : "border-violet-100 dark:border-violet-500/10"
-                      }`}>
+                        }`}>
                         {/* ✅ الصفوف بتتغير حسب النوع */}
                         {isAdultStudent ? (
                           <>
@@ -1191,9 +1217,8 @@ export default function AttendanceModal({
                           </>
                         )}
                         <div className="flex items-center gap-2">
-                          <span className={`w-24 shrink-0 ${
-                            isAdultStudent ? "text-indigo-500" : "text-violet-500"
-                          }`}>{isRTL ? "الحالة:" : "Status:"}</span>
+                          <span className={`w-24 shrink-0 ${isAdultStudent ? "text-indigo-500" : "text-violet-500"
+                            }`}>{isRTL ? "الحالة:" : "Status:"}</span>
                           <span className="text-slate-700 dark:text-slate-200">{currentVars.status}</span>
                         </div>
                         {manuallyEdited[studentId] && (
@@ -1212,32 +1237,28 @@ export default function AttendanceModal({
                           onKeyDown={(e) => handleKeyDown(e, studentId, isAdultStudent)}
                           onSelect={(e) => setCursorPosition((prev) => ({ ...prev, [studentId]: e.target.selectionStart }))}
                           placeholder={isRTL ? "مثال: {studentSalutation}، غبت اليوم." : "e.g. {studentSalutation}, you were absent today."}
-                          className={`h-28 w-full resize-none rounded-lg border bg-white px-3 py-2.5 font-mono text-sm text-slate-800 outline-none focus:ring-2 dark:bg-white/5 dark:text-white ${
-                            isAdultStudent
+                          className={`h-28 w-full resize-none rounded-lg border bg-white px-3 py-2.5 font-mono text-sm text-slate-800 outline-none focus:ring-2 dark:bg-white/5 dark:text-white ${isAdultStudent
                               ? "border-indigo-200 focus:border-indigo-400 focus:ring-indigo-100 dark:border-indigo-500/20"
                               : "border-violet-200 focus:border-violet-400 focus:ring-violet-100 dark:border-violet-500/20"
-                          }`}
+                            }`}
                           dir={studentLang === "ar" ? "rtl" : "ltr"}
                         />
                         {showHints[studentId] && (
                           <div
                             ref={(el) => (hintsRefs.current[studentId] = el)}
-                            className={`absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-white shadow-xl dark:bg-[#171a24] ${
-                              isAdultStudent
+                            className={`absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-white shadow-xl dark:bg-[#171a24] ${isAdultStudent
                                 ? "border-indigo-200 dark:border-indigo-500/30"
                                 : "border-violet-200 dark:border-violet-500/30"
-                            }`}
+                              }`}
                           >
-                            <div className={`border-b px-3 py-1.5 ${
-                              isAdultStudent
+                            <div className={`border-b px-3 py-1.5 ${isAdultStudent
                                 ? "border-indigo-100 bg-indigo-50 dark:border-indigo-500/10 dark:bg-indigo-500/10"
                                 : "border-violet-100 bg-violet-50 dark:border-violet-500/10 dark:bg-violet-500/10"
-                            }`}>
-                              <p className={`flex items-center gap-1 text-xs font-semibold ${
-                                isAdultStudent
+                              }`}>
+                              <p className={`flex items-center gap-1 text-xs font-semibold ${isAdultStudent
                                   ? "text-indigo-700 dark:text-indigo-300"
                                   : "text-violet-700 dark:text-violet-300"
-                              }`}>
+                                }`}>
                                 <Zap className="h-3 w-3" /> {isRTL ? "المتغيرات المتاحة" : "Available Variables"}
                               </p>
                             </div>
@@ -1246,19 +1267,17 @@ export default function AttendanceModal({
                                 key={v.key}
                                 type="button"
                                 onClick={() => insertVariable(studentId, v)}
-                                className={`flex w-full items-center gap-2 px-3 py-2 text-right hover:bg-slate-50 dark:hover:bg-white/5 ${
-                                  i === (selectedHintIndex[studentId] || 0)
+                                className={`flex w-full items-center gap-2 px-3 py-2 text-right hover:bg-slate-50 dark:hover:bg-white/5 ${i === (selectedHintIndex[studentId] || 0)
                                     ? (isAdultStudent ? "bg-indigo-100 dark:bg-indigo-500/20" : "bg-violet-100 dark:bg-violet-500/20")
                                     : ""
-                                }`}
+                                  }`}
                               >
                                 <span>{v.icon}</span>
                                 <div className="flex flex-1 items-center justify-between">
-                                  <span className={`font-mono text-sm ${
-                                    isAdultStudent
+                                  <span className={`font-mono text-sm ${isAdultStudent
                                       ? "text-indigo-600 dark:text-indigo-400"
                                       : "text-violet-600 dark:text-violet-400"
-                                  }`}>{v.key}</span>
+                                    }`}>{v.key}</span>
                                   <span className="text-xs text-slate-500">{v.label}</span>
                                 </div>
                               </button>
@@ -1279,35 +1298,30 @@ export default function AttendanceModal({
                           value={notes}
                           onChange={(e) => updateStudentNotes(studentId, e.target.value)}
                           placeholder={isRTL ? "أضف ملاحظة..." : "Add a note..."}
-                          className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none dark:bg-white/5 dark:text-white ${
-                            isAdultStudent
+                          className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none dark:bg-white/5 dark:text-white ${isAdultStudent
                               ? "border-indigo-200 focus:border-indigo-400 dark:border-indigo-500/20"
                               : "border-violet-200 focus:border-violet-400 dark:border-violet-500/20"
-                          }`}
+                            }`}
                         />
                       </div>
 
                       {previewMsg && (
-                        <div className={`overflow-hidden rounded-lg border bg-white dark:bg-white/5 ${
-                          isAdultStudent
+                        <div className={`overflow-hidden rounded-lg border bg-white dark:bg-white/5 ${isAdultStudent
                             ? "border-indigo-100 dark:border-indigo-500/10"
                             : "border-violet-100 dark:border-violet-500/10"
-                        }`}>
-                          <div className={`flex items-center justify-between border-b px-3 py-1.5 ${
-                            isAdultStudent
+                          }`}>
+                          <div className={`flex items-center justify-between border-b px-3 py-1.5 ${isAdultStudent
                               ? "border-indigo-100 bg-indigo-50 dark:border-indigo-500/10 dark:bg-indigo-500/10"
                               : "border-violet-100 bg-violet-50 dark:border-violet-500/10 dark:bg-violet-500/10"
-                          }`}>
-                            <span className={`text-[11px] font-medium ${
-                              isAdultStudent
+                            }`}>
+                            <span className={`text-[11px] font-medium ${isAdultStudent
                                 ? "text-indigo-700 dark:text-indigo-300"
                                 : "text-violet-700 dark:text-violet-300"
-                            }`}>
+                              }`}>
                               📋 {isRTL ? "معاينة الرسالة الفعلية" : "Live preview"}
                             </span>
-                            <span className={`text-[11px] ${
-                              isAdultStudent ? "text-indigo-400" : "text-violet-400"
-                            }`}>
+                            <span className={`text-[11px] ${isAdultStudent ? "text-indigo-400" : "text-violet-400"
+                              }`}>
                               {studentLang === "ar" ? "🇸🇦" : "🇬🇧"} · {gender === "female" ? "👧" : "👦"}
                               {!isAdultStudent && ` · ${relationship === "mother" ? "👩" : "👨"}`}
                             </span>
@@ -1321,11 +1335,10 @@ export default function AttendanceModal({
                         </div>
                       )}
 
-                      <div className={`flex justify-end border-t pt-2 ${
-                        isAdultStudent
+                      <div className={`flex justify-end border-t pt-2 ${isAdultStudent
                           ? "border-indigo-100 dark:border-indigo-500/10"
                           : "border-violet-100 dark:border-violet-500/10"
-                      }`}>
+                        }`}>
                         <button
                           onClick={() => saveTemplateToDatabase(studentId, rawMsg)}
                           disabled={!rawMsg || savingTemplate[studentId] || loadingTemplates[studentId]}

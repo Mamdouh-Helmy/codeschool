@@ -5136,10 +5136,10 @@ async function releaseModuleOverviewClaim(studentId, groupId, moduleIdx) {
 }
 
 export async function checkAndSendModuleOverviewNotifications() {
-    const groups = await Group.find({
+  const groups = await Group.find({
     status: "active",
     isDeleted: false,
-    isArchived: { $ne: true }, // ✅ NEW
+    isArchived: { $ne: true },
     sessionsGenerated: true,
     "hold.isHeld": { $ne: true },
     isMakeupGroup: { $ne: true },
@@ -5169,8 +5169,15 @@ export async function checkAndSendModuleOverviewNotifications() {
       if (completedModules.length === 0) continue;
 
       const highestCompleted = Math.max(...completedModules);
-          const studentsInGroup = (group.students || []).filter(
-        (s) => s && !isStudentPausedInGroup(s, group._id), // ✅ NEW
+
+      // ✅ الموديول الجديد الوحيد اللي هيتبعت: اللي بعد آخر موديول خلص
+      const nextModuleIdx = highestCompleted + 1;
+      if (nextModuleIdx < 1 || nextModuleIdx >= curriculum.length) continue;
+
+      const moduleData = curriculum[nextModuleIdx];
+
+      const studentsInGroup = (group.students || []).filter(
+        (s) => s && !isStudentPausedInGroup(s, group._id),
       );
 
       for (const student of studentsInGroup) {
@@ -5178,81 +5185,73 @@ export async function checkAndSendModuleOverviewNotifications() {
 
         const isAdult = student.studentType === "adults";
 
-        for (
-          let moduleIdx = 1;
-          moduleIdx <= highestCompleted + 1;
-          moduleIdx++
-        ) {
-          if (moduleIdx >= curriculum.length) continue;
+        // ✅ فحص الصلاحية قبل الحجز
+        const eligible = await canSendMessage(student);
+        if (!eligible) continue;
 
-          // ✅ فحص الصلاحية قبل الحجز (عشان ما نحرقش الـ slot على طالب مش مؤهل)
-          const eligible = await canSendMessage(student);
-          if (!eligible) continue;
+        const moduleIdx = nextModuleIdx;
 
-          const moduleData = curriculum[moduleIdx];
+        // 🔒 حجز atomic — أي entry موجودة (sending/sent/failed) = ممنوع الإرسال
+        const claimed = await claimModuleOverviewSlot(
+          student._id,
+          group._id,
+          group.courseId?._id,
+          moduleIdx,
+          moduleData?.title,
+        );
 
-          // 🔒 حجز atomic — أي entry موجودة (sending/sent/failed) = ممنوع الإرسال
-          const claimed = await claimModuleOverviewSlot(
-            student._id,
-            group._id,
-            group.courseId?._id,
-            moduleIdx,
-            moduleData?.title,
-          );
-
-          if (!claimed) {
-            results.push({
-              studentId: student._id,
-              groupId: group._id,
-              moduleIndex: moduleIdx,
-              success: false,
-              skipped: "already_claimed",
-            });
-            continue;
-          }
-
-          let sendResult;
-          try {
-            sendResult = await sendModuleOverviewMessage(
-              student,
-              group,
-              moduleData,
-              moduleIdx,
-            );
-          } catch (sendErr) {
-            console.error(
-              `❌ sendModuleOverviewMessage threw [student=${student._id}, module=${moduleIdx}]:`,
-              sendErr.message,
-            );
-            sendResult = { success: false, error: sendErr.message };
-          }
-
-          if (sendResult?.success) {
-            await markModuleOverviewSent(student._id, group._id, moduleIdx);
-          } else if (sendResult?.skipped) {
-            // مفيش إرسال حصل أصلاً (مفيش رقم) → نفك الحجز عشان لو اتضاف رقم بعدين يتبعت
-            await releaseModuleOverviewClaim(student._id, group._id, moduleIdx);
-          } else {
-            // 🔒 حصلت محاولة إرسال فعلية وفشلت (أو غير مؤكدة) → منكررش
-            await markModuleOverviewFailed(
-              student._id,
-              group._id,
-              moduleIdx,
-              sendResult?.error,
-            );
-          }
-
+        if (!claimed) {
           results.push({
             studentId: student._id,
             groupId: group._id,
             moduleIndex: moduleIdx,
-            success: !!sendResult?.success,
-            isAdult,
-            recipientType: isAdult ? "student" : "guardian",
-            skipped: sendResult?.skipped ? sendResult.reason : undefined,
-            error: sendResult?.success ? undefined : sendResult?.error,
+            success: false,
+            skipped: "already_claimed",
           });
+          continue;
         }
+
+        let sendResult;
+        try {
+          sendResult = await sendModuleOverviewMessage(
+            student,
+            group,
+            moduleData,
+            moduleIdx,
+          );
+        } catch (sendErr) {
+          console.error(
+            `❌ sendModuleOverviewMessage threw [student=${student._id}, module=${moduleIdx}]:`,
+            sendErr.message,
+          );
+          sendResult = { success: false, error: sendErr.message };
+        }
+
+        if (sendResult?.success) {
+          await markModuleOverviewSent(student._id, group._id, moduleIdx);
+        } else if (sendResult?.skipped) {
+          // مفيش إرسال حصل (مفيش رقم) → نفك الحجز
+          await releaseModuleOverviewClaim(student._id, group._id, moduleIdx);
+        } else {
+          // محاولة إرسال فعلية فشلت → منكررش
+          await markModuleOverviewFailed(
+            student._id,
+            group._id,
+            moduleIdx,
+            sendResult?.error,
+          );
+        }
+
+        results.push({
+          studentId: student._id,
+          groupId: group._id,
+          moduleIndex: moduleIdx,
+          success: !!sendResult?.success,
+          isAdult,
+          recipientType: isAdult ? "student" : "guardian",
+          skipped: sendResult?.skipped ? sendResult.reason : undefined,
+          error: sendResult?.success ? undefined : sendResult?.error,
+        });
       }
     } catch (groupErr) {
       console.error(`❌ Error checking group ${group._id}:`, groupErr.message);
