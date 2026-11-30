@@ -2146,7 +2146,8 @@ export async function sendInstructorSessionReminder(
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ✅ sendLowBalanceAlerts
-// ✅ NEW: لو الطالب adults → رسالة ولي الأمر تتخطى
+// ✅ FIX: تتبع نجاح/فشل كل مستلم فعلياً + تحديث عداد lowBalanceAlertsSent
+//         (logLowBalanceAlert مكانتش موجودة في Student schema)
 // ═══════════════════════════════════════════════════════════════════════════
 export async function sendLowBalanceAlerts(students, sessionId = null) {
   try {
@@ -2158,14 +2159,19 @@ export async function sendLowBalanceAlerts(students, sessionId = null) {
     if (sessionId) {
       const holdCheck = await canSessionSendMessages(sessionId);
       if (!holdCheck.ok) {
-        console.log(
-          `⏭️ [HOLD GUARD] sendLowBalanceAlerts skipped — ${holdCheck.reason}`,
+        console.warn(
+          `⏭️ [HOLD GUARD] sendLowBalanceAlerts skipped — ${holdCheck.reason} (session ${sessionId})`,
         );
         return {
           success: true,
           sentCount: 0,
           failCount: 0,
           reason: holdCheck.reason,
+          results: students.map(({ student }) => ({
+            studentId: student?._id,
+            status: "skipped",
+            reason: holdCheck.reason,
+          })),
         };
       }
       sessionGroup = holdCheck.group || null;
@@ -2175,9 +2181,32 @@ export async function sendLowBalanceAlerts(students, sessionId = null) {
     let failCount = 0;
     const results = [];
 
+    // helper: يبعت رسالة ويرجّع نتيجة حقيقية
+    const sendOne = async ({ student, phone, content, type, language, metadata }) => {
+      try {
+        const res = await wapilotService.sendAndLogMessage({
+          studentId: student._id,
+          phoneNumber: phone,
+          messageContent: content,
+          messageType: type,
+          language,
+          metadata,
+        });
+        return {
+          ok: !!res?.success,
+          error: res?.success ? null : res?.error || "send_failed",
+        };
+      } catch (err) {
+        console.error(
+          `❌ Credit alert (${type}) failed for ${student._id}:`,
+          err.message,
+        );
+        return { ok: false, error: err.message };
+      }
+    };
+
     for (const { student, remainingHours, alertType } of students) {
       try {
-        // ✅ NEW: هل الطالب بالغ؟
         const isAdult = student.studentType === "adults";
 
         const canSend = await canSendMessageForLowBalance(student);
@@ -2192,8 +2221,6 @@ export async function sendLowBalanceAlerts(students, sessionId = null) {
         }
 
         const studentPhone = student.personalInfo?.whatsappNumber;
-
-        // ✅ لو adult → نتخطى رقم ولي الأمر
         const guardianPhone = isAdult
           ? null
           : student.guardianInfo?.whatsappNumber || student.guardianInfo?.phone;
@@ -2208,17 +2235,16 @@ export async function sendLowBalanceAlerts(students, sessionId = null) {
           continue;
         }
 
-        // جيب الجروب الفعلي
         let group = sessionGroup;
         if (!group) {
           const groupId = student.academicInfo?.groupIds?.[0];
-          if (groupId) {
-            group = await Group.findById(groupId).lean();
-          }
+          if (groupId) group = await Group.findById(groupId).lean();
         }
 
-        // ✅ NEW: جروب مؤرشف أو الطالب موقوف فيه → متبعتش
-        if (group?.isArchived || (group && isStudentPausedInGroup(student, group._id))) {
+        if (
+          group?.isArchived ||
+          (group && isStudentPausedInGroup(student, group._id))
+        ) {
           failCount++;
           results.push({
             studentId: student._id,
@@ -2248,93 +2274,88 @@ export async function sendLowBalanceAlerts(students, sessionId = null) {
           packageName,
         };
 
+        const sent = { student: null, guardian: null };
+
         // ── Student message ──
         if (studentPhone) {
-          try {
-            const studentTpl = await getMessageTemplate(
-              studentTemplateType,
-              language,
-              "student",
-            );
-            const studentMsg = replaceVariables(studentTpl.content, variables);
-
-            await wapilotService.sendAndLogMessage({
-              studentId: student._id,
-              phoneNumber: studentPhone,
-              messageContent: studentMsg,
-              messageType: studentTemplateType,
-              language,
-              metadata: {
-                remainingHours,
-                alertType: isCritical ? "critical_2h" : "low_balance_4h",
-                recipientType: "student",
-                studentName: baseVariables.studentName,
-                packageName,
-                threshold: templateKey,
-                isAdult,
-              },
-            });
-          } catch (err) {
-            console.error(
-              `❌ Error sending student credit alert for ${student._id}:`,
-              err.message,
-            );
-          }
+          const tpl = await getMessageTemplate(
+            studentTemplateType,
+            language,
+            "student",
+          );
+          sent.student = await sendOne({
+            student,
+            phone: studentPhone,
+            content: replaceVariables(tpl.content, variables),
+            type: studentTemplateType,
+            language,
+            metadata: {
+              remainingHours,
+              alertType: isCritical ? "critical_2h" : "low_balance_4h",
+              recipientType: "student",
+              studentName: baseVariables.studentName,
+              packageName,
+              threshold: templateKey,
+              isAdult,
+            },
+          });
         }
 
-        // ── Guardian message — ✅ يتخطى للـ adults ──
+        // ── Guardian message — يتخطى للـ adults ──
         if (guardianPhone) {
-          try {
-            const guardianTpl = await getMessageTemplate(
-              guardianTemplateType,
-              language,
-              "guardian",
-            );
-            const guardianMsg = replaceVariables(
-              guardianTpl.content,
-              variables,
-            );
-
-            await wapilotService.sendAndLogMessage({
-              studentId: student._id,
-              phoneNumber: guardianPhone,
-              messageContent: guardianMsg,
-              messageType: guardianTemplateType,
-              language,
-              metadata: {
-                remainingHours,
-                alertType: isCritical ? "critical_2h" : "low_balance_4h",
-                recipientType: "guardian",
-                studentName: baseVariables.studentName,
-                guardianName: baseVariables.guardianName,
-                packageName,
-                threshold: templateKey,
-              },
-            });
-          } catch (err) {
-            console.error(
-              `❌ Error sending guardian credit alert for ${student._id}:`,
-              err.message,
-            );
-          }
+          const tpl = await getMessageTemplate(
+            guardianTemplateType,
+            language,
+            "guardian",
+          );
+          sent.guardian = await sendOne({
+            student,
+            phone: guardianPhone,
+            content: replaceVariables(tpl.content, variables),
+            type: guardianTemplateType,
+            language,
+            metadata: {
+              remainingHours,
+              alertType: isCritical ? "critical_2h" : "low_balance_4h",
+              recipientType: "guardian",
+              studentName: baseVariables.studentName,
+              guardianName: baseVariables.guardianName,
+              packageName,
+              threshold: templateKey,
+            },
+          });
         } else if (isAdult) {
           console.log(
             `   ⏭️ [ADULT] Skipping guardian credit alert for ${student._id}`,
           );
         }
 
-        successCount++;
+        const anyOk = !!(sent.student?.ok || sent.guardian?.ok);
+
+        if (anyOk) {
+          successCount++;
+          // ✅ FIX: logLowBalanceAlert مش موجودة في الـ schema، فبنزوّد العداد مباشرة
+          try {
+            await Student.updateOne(
+              { _id: student._id },
+              { $inc: { "creditSystem.stats.lowBalanceAlertsSent": 1 } },
+            );
+          } catch (e) {
+            console.warn("⚠️ Could not bump lowBalanceAlertsSent:", e.message);
+          }
+        } else {
+          failCount++;
+        }
+
         results.push({
           studentId: student._id,
-          status: "sent",
+          status: anyOk ? "sent" : "failed",
           remainingHours,
           threshold: templateKey,
           isAdult,
+          student: sent.student,
+          guardian: sent.guardian,
         });
-
-        if (typeof student.logLowBalanceAlert === "function") {
-          await student.logLowBalanceAlert();
-        }
       } catch (error) {
         console.error(
           `❌ Error sending low balance alert to student ${student._id}:`,
