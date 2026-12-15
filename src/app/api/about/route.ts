@@ -34,6 +34,7 @@ export async function PUT(request: Request) {
       showcaseProjects: Array.isArray(body.showcaseProjects)
         ? body.showcaseProjects
         : [],
+      highlights: Array.isArray(body.highlights) ? body.highlights : [],
     };
 
     const updated = await AboutSettings.findOneAndUpdate(

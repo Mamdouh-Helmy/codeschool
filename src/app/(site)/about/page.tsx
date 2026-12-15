@@ -36,6 +36,7 @@ export default async function AboutPage() {
 
   const youngLeaders = settings?.youngLeaders || [];
   const showcaseProjects = settings?.showcaseProjects || [];
+  const highlights = settings?.highlights || [];
 
   return (
     <main className={display.variable}>
@@ -127,6 +128,44 @@ export default async function AboutPage() {
       )}
 
       <AboutJourney />
+
+      {/* سكشن الـ Highlights */}
+      {highlights.length > 0 && (
+        <section className="py-16 bg-slate-950 text-white">
+          <div className="container mx-auto px-4">
+            <h2 className="text-3xl font-bold mb-2">مدرسة البرمجة في العمل</h2>
+            <p className="text-slate-400 mb-8">
+              لقطات ومشاريع ومسابقات من فعاليات Code School.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {highlights.map((hl: any, idx: number) => (
+                <a
+                  key={idx}
+                  href={hl.videoUrl || "#"}
+                  target={hl.videoUrl ? "_blank" : undefined}
+                  rel="noopener noreferrer"
+                  className="rounded-2xl bg-slate-900 border border-white/10 overflow-hidden hover:border-orange-500/50 transition-colors"
+                >
+                  {hl.thumbnail && (
+                    <img
+                      src={hl.thumbnail}
+                      alt={hl.title}
+                      className="w-full h-40 object-cover"
+                    />
+                  )}
+                  <div className="p-4 space-y-1">
+                    <span className="text-xs font-semibold text-orange-400">
+                      {hl.platform || "YT"}
+                    </span>
+                    <h3 className="font-bold text-base">{hl.title}</h3>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <AboutCta />
     </main>
   );

@@ -100,6 +100,7 @@ export const useAdminNavigation = () => {
           item("dashboard.groups", "Groups", "/admin/groups", "ion:people-outline"),
           item("dashboard.courses", "Courses", "/admin/courses", "ion:book-outline"),
           item("nav.curriculum", "Curriculum", "/admin/curriculum", "ion:library-outline"),
+          item("dashboard.about", "About & Highlights", "/admin/about", "ion:information-circle-outline"),
           item("dashboard.Schedules", "Schedules", "/admin/schedules", "ion:time-outline"),
           item("dashboard.rescheduleRequests", "Reschedule Requests", "/admin/reschedule-requests", "ion:swap-horizontal-outline"),
           item("nav.meetingLink", "Meeting Link", "/admin/meetingLinkAdmin", "ion:link-outline"),

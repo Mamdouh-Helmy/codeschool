@@ -39,6 +39,15 @@ const AboutSettingsSchema = new mongoose.Schema(
         platform: { type: String, default: "" },
       },
     ],
+    // سكشن الـ Highlights (مدرسة البرمجة في العمل)
+    highlights: [
+      {
+        title: { type: String, required: true },
+        platform: { type: String, default: "YT" },
+        videoUrl: { type: String, default: "" },
+        thumbnail: { type: String, default: "" },
+      },
+    ],
   },
   { timestamps: true },
 );

@@ -23,6 +23,13 @@ interface ProjectItem {
   platform: string;
 }
 
+interface HighlightItem {
+  title: string;
+  platform: string;
+  videoUrl: string;
+  thumbnail: string;
+}
+
 export default function AdminAboutPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,6 +42,7 @@ export default function AdminAboutPage() {
   const [stats, setStats] = useState<StatItem[]>([]);
   const [youngLeaders, setYoungLeaders] = useState<LeaderItem[]>([]);
   const [showcaseProjects, setShowcaseProjects] = useState<ProjectItem[]>([]);
+  const [highlights, setHighlights] = useState<HighlightItem[]>([]);
 
   useEffect(() => {
     fetch("/api/about", { cache: "no-store" })
@@ -48,6 +56,7 @@ export default function AdminAboutPage() {
           setStats(res.data.stats || []);
           setYoungLeaders(res.data.youngLeaders || []);
           setShowcaseProjects(res.data.showcaseProjects || []);
+          setHighlights(res.data.highlights || []);
         }
       })
       .finally(() => setLoading(false));
@@ -69,6 +78,7 @@ export default function AdminAboutPage() {
           stats,
           youngLeaders,
           showcaseProjects,
+          highlights,
         }),
       });
       const json = await res.json();
@@ -344,6 +354,84 @@ export default function AdminAboutPage() {
               type="button"
               onClick={() =>
                 setShowcaseProjects(showcaseProjects.filter((_, i) => i !== idx))
+              }
+              className="text-red-500 p-2 justify-self-start"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </section>
+
+      {/* Highlights */}
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-lg">
+            Highlights (مدرسة البرمجة في العمل)
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              setHighlights([
+                ...highlights,
+                { title: "", platform: "YT", videoUrl: "", thumbnail: "" },
+              ])
+            }
+            className="inline-flex items-center gap-1 text-xs bg-slate-800 text-white px-3 py-1.5 rounded-lg"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Highlight
+          </button>
+        </div>
+        {highlights.map((item, idx) => (
+          <div key={idx} className="grid grid-cols-1 md:grid-cols-5 gap-2 items-center">
+            <input
+              type="text"
+              value={item.title}
+              onChange={(e) => {
+                const copy = [...highlights];
+                copy[idx].title = e.target.value;
+                setHighlights(copy);
+              }}
+              placeholder="Title (e.g. حفل التخرج)"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={item.platform}
+              onChange={(e) => {
+                const copy = [...highlights];
+                copy[idx].platform = e.target.value;
+                setHighlights(copy);
+              }}
+              placeholder="YT / FB"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={item.videoUrl}
+              onChange={(e) => {
+                const copy = [...highlights];
+                copy[idx].videoUrl = e.target.value;
+                setHighlights(copy);
+              }}
+              placeholder="Video URL"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-3 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={item.thumbnail}
+              onChange={(e) => {
+                const copy = [...highlights];
+                copy[idx].thumbnail = e.target.value;
+                setHighlights(copy);
+              }}
+              placeholder="Thumbnail URL"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent px-3 py-2 text-sm"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setHighlights(highlights.filter((_, i) => i !== idx))
               }
               className="text-red-500 p-2 justify-self-start"
             >
