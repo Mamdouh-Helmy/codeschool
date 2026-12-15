@@ -5,6 +5,7 @@ import User from "../../models/User";
 import { connectDB } from "@/lib/mongodb";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { getUserFromRequest } from "@/lib/auth"; // ✅ next-auth aware helper
+import { validatePortfolioUsername } from "@/lib/portfolioUsername";
 
 /**
  * معالجة الشهادات قبل الحفظ:
@@ -92,8 +93,28 @@ export async function POST(req) {
 
     const certificates = await processCertificates(body.certificates || []);
 
+    let normalizedUsername;
+    if (typeof body.username === "string" && body.username.trim() !== "") {
+      const check = validatePortfolioUsername(body.username);
+      if (!check.valid) {
+        return NextResponse.json(
+          { success: false, message: check.error },
+          { status: 400 },
+        );
+      }
+      const taken = await Portfolio.findOne({ username: check.normalized });
+      if (taken) {
+        return NextResponse.json(
+          { success: false, message: "This username is already taken" },
+          { status: 409 },
+        );
+      }
+      normalizedUsername = check.normalized;
+    }
+
     const portfolio = await Portfolio.create({
       userId: user.id,
+      ...(normalizedUsername ? { username: normalizedUsername } : {}),
       title: body.title || `${userName}'s Portfolio`,
       description: body.description || "",
       ownerRole: body.ownerRole || "",
@@ -154,9 +175,38 @@ export async function PUT(req) {
       body.certificates = await processCertificates(body.certificates);
     }
 
+    const updateQuery = { $set: body };
+
+    if (Object.prototype.hasOwnProperty.call(body, "username")) {
+      const rawUsername = typeof body.username === "string" ? body.username.trim() : "";
+      if (!rawUsername) {
+        delete body.username;
+        updateQuery.$unset = { username: 1 };
+      } else {
+        const check = validatePortfolioUsername(rawUsername);
+        if (!check.valid) {
+          return NextResponse.json(
+            { success: false, message: check.error },
+            { status: 400 },
+          );
+        }
+        const taken = await Portfolio.findOne({
+          username: check.normalized,
+          userId: { $ne: user.id },
+        });
+        if (taken) {
+          return NextResponse.json(
+            { success: false, message: "This username is already taken" },
+            { status: 409 },
+          );
+        }
+        body.username = check.normalized;
+      }
+    }
+
     const portfolio = await Portfolio.findOneAndUpdate(
       { userId: user.id },
-      { $set: body },
+      updateQuery,
       { new: true, runValidators: true },
     ).populate("userId", "name email image role username");
 

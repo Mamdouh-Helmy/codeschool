@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import Portfolio from "../../../models/Portfolio";
 import User from "../../../models/User";
 import { connectDB } from "@/lib/mongodb";
-import mongoose from "mongoose";
+import { findPortfolioBySlugOrId } from "@/lib/portfolioUsername";
 
 export async function GET(req, context) {
   try {
@@ -14,22 +14,12 @@ export async function GET(req, context) {
 
     if (!id) {
       return NextResponse.json(
-        { success: false, message: "Portfolio ID is required" },
+        { success: false, message: "Portfolio ID or username is required" },
         { status: 400 }
       );
     }
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return NextResponse.json(
-        { success: false, message: "Invalid portfolio ID" },
-        { status: 400 }
-      );
-    }
-
-    const portfolio = await Portfolio.findById(id).populate(
-      "userId",
-      "name email image username role profile socialLinks"
-    );
+    const portfolio = await findPortfolioBySlugOrId(Portfolio, id);
 
     if (!portfolio) {
       return NextResponse.json(
@@ -52,6 +42,7 @@ export async function GET(req, context) {
     // بتتعمل في lib/fetchPortfolio.ts عشان يكون فيه مصدر واحد بس للمنطق ده.
     const portfolioData = {
       _id: portfolio._id,
+      username: portfolio.username || "",
       title: portfolio.title,
       description: portfolio.description,
       ownerRole: portfolio.ownerRole || user?.profile?.jobTitle || "",
@@ -82,7 +73,7 @@ export async function GET(req, context) {
       updatedAt: portfolio.updatedAt,
     };
 
-    Portfolio.findByIdAndUpdate(id, { $inc: { views: 1 } }).exec();
+    Portfolio.findByIdAndUpdate(portfolio._id, { $inc: { views: 1 } }).exec();
 
     return NextResponse.json({ success: true, portfolio: portfolioData });
   } catch (error) {

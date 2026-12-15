@@ -1,18 +1,32 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import CurriculumStage from '../../../models/CurriculumStage';
+import CurriculumCategory from '../../../models/CurriculumCategory';
 
 export async function GET() {
   try {
     await connectDB();
-    const stages = await CurriculumStage.find({})
-      .populate('age_category_id')
-      .sort({ order_index: 1 });
-    
-    return NextResponse.json({
-      success: true,
-      data: stages
-    });
+    const [stages, categories] = await Promise.all([
+      CurriculumStage.find({})
+        .populate('age_category_id')
+        .populate('category_id')
+        .sort({ order_index: 1 })
+        .lean(),
+      CurriculumCategory.find({}).sort({ order: 1, createdAt: 1 }).lean(),
+    ]);
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: stages,
+        categories,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      },
+    );
   } catch (error) {
     console.error('Error fetching curriculum stages:', error);
     return NextResponse.json(

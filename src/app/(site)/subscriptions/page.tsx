@@ -7,7 +7,12 @@ import DynamicPricing from "@/components/Home/Pricing/DynamicPricing";
 import React from "react";
 import { Metadata } from "next";
 export const metadata: Metadata = {
-  title: "Speakers | Codeschool",
+  title: "Subscriptions & Pricing Plans | باقات الاشتراك والأسعار | Code School",
+  description:
+    "Explore Code School subscription plans and coding courses for kids and teens. اختر باقة الاشتراك المناسبة لتعليم البرمجة للأطفال والناشئين في كود سكول.",
+  alternates: {
+    canonical: "/subscriptions",
+  },
 };
 
 const page = () => {

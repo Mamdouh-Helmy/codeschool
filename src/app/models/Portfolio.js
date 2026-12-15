@@ -9,6 +9,16 @@ const portfolioSchema = new mongoose.Schema(
       required: [true, "User ID is required"],
       unique: true,
     },
+    username: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true,
+      minlength: [3, "Username must be at least 3 characters"],
+      maxlength: [30, "Username cannot exceed 30 characters"],
+      match: [/^[a-z0-9_-]+$/, "Username can only contain lowercase letters, numbers, hyphens, and underscores"],
+    },
     title: {
       type: String,
       required: [true, "Portfolio title is required"],

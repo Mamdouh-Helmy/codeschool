@@ -184,6 +184,7 @@ export interface Portfolio {
 
 export interface PortfolioFormData {
   _id?: string; // ✅ مضافة عشان data._id تشتغل في SettingsSection
+  username?: string;
   title: string;
   description: string;
   ownerRole: string;
@@ -537,6 +538,7 @@ export interface ExportOptions {
 
 export interface PortfolioData {
   id: string;
+  username?: string;
   title: string;
   description: string;
   ownerName: string;

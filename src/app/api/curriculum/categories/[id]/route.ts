@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import CurriculumCategory from "../../../../models/CurriculumCategory";
+import CurriculumStage from "../../../../models/CurriculumStage";
+
+export async function PUT(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    await connectDB();
+    const { id } = await context.params;
+    const body = await request.json();
+
+    const updates: Record<string, unknown> = {};
+    if (typeof body.name === "string" && body.name.trim()) {
+      updates.name = body.name.trim();
+    }
+    if (typeof body.slug === "string" && body.slug.trim()) {
+      updates.slug = body.slug.trim().toLowerCase();
+    }
+    if (typeof body.cover_image === "string") {
+      updates.cover_image = body.cover_image.trim();
+    }
+    if (typeof body.color === "string" && body.color.trim()) {
+      updates.color = body.color.trim();
+    }
+    if (body.order !== undefined && Number.isFinite(Number(body.order))) {
+      updates.order = Number(body.order);
+    }
+
+    const updated = await CurriculumCategory.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true },
+    );
+
+    if (!updated) {
+      return NextResponse.json(
+        { success: false, message: "Category not found" },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: updated,
+      message: "Category updated successfully",
+    });
+  } catch (error: any) {
+    console.error("Error updating curriculum category:", error);
+    if (error.code === 11000) {
+      return NextResponse.json(
+        { success: false, message: "Category slug already exists" },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json(
+      { success: false, message: "Failed to update category" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  try {
+    await connectDB();
+    const { id } = await context.params;
+
+    const deleted = await CurriculumCategory.findByIdAndDelete(id);
+    if (!deleted) {
+      return NextResponse.json(
+        { success: false, message: "Category not found" },
+        { status: 404 },
+      );
+    }
+
+    await CurriculumStage.updateMany(
+      { category_id: id },
+      { $set: { category_id: null } },
+    );
+
+    return NextResponse.json({
+      success: true,
+      message: "Category deleted successfully",
+    });
+  } catch (error) {
+    console.error("Error deleting curriculum category:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to delete category" },
+      { status: 500 },
+    );
+  }
+}

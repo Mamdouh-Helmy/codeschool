@@ -996,30 +996,21 @@ const Header: React.FC = () => {
           بـ z-index عالي عشان تظهر فوق أي عنصر في الصفحة (بما فيها الهيدر نفسه) */}
       <BodyPortal>
         {/* Dialogs (نجاح / فشل / تسجيل) */}
-        <div
-          className={`fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 ${authDialog?.isSuccessDialogOpen
-            ? "opacity-100 transform translate-y-0"
-            : "opacity-0 transform -translate-y-4 pointer-events-none"
-            }`}
-        >
-          <SuccessfullLogin />
-        </div>
-        <div
-          className={`fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 ${authDialog?.isFailedDialogOpen
-            ? "opacity-100 transform translate-y-0"
-            : "opacity-0 transform -translate-y-4 pointer-events-none"
-            }`}
-        >
-          <FailedLogin />
-        </div>
-        <div
-          className={`fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 ${authDialog?.isUserRegistered
-            ? "opacity-100 transform translate-y-0"
-            : "opacity-0 transform -translate-y-4 pointer-events-none"
-            }`}
-        >
-          <UserRegistered />
-        </div>
+        {authDialog?.isSuccessDialogOpen && (
+          <div className="fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 opacity-100 transform translate-y-0">
+            <SuccessfullLogin />
+          </div>
+        )}
+        {authDialog?.isFailedDialogOpen && (
+          <div className="fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 opacity-100 transform translate-y-0">
+            <FailedLogin />
+          </div>
+        )}
+        {authDialog?.isUserRegistered && (
+          <div className="fixed top-6 end-1/2 translate-x-1/2 z-[10000] transition-all duration-300 opacity-100 transform translate-y-0">
+            <UserRegistered />
+          </div>
+        )}
 
         {isSignInOpen && (
           <div

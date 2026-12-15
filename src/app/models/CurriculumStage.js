@@ -7,6 +7,12 @@ const CurriculumStageSchema = new mongoose.Schema({
     ref: 'AgeCategory',
     required: true 
   },
+  category_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'CurriculumCategory',
+    default: null,
+    index: true,
+  },
   age_range: { 
     type: {
       en: { type: String, required: true },

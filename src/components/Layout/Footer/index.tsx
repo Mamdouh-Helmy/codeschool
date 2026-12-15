@@ -67,18 +67,22 @@ const Footer: FC = () => {
               <li className="text-PaleCerulean dark:text-darkmuted sm:text-xl text-lg font-normal transition-all duration-0.4s hover:text-primary dark:hover:text-primary">
                 <Link href="/">{t("nav.homepage")}</Link>
               </li>
+              {/* Hidden temporarily until student projects page is ready
               <li className="text-PaleCerulean dark:text-darkmuted sm:text-xl text-lg font-normal transition-all duration-0.4s hover:text-primary dark:hover:text-primary">
                 <Link href="/speakers">{t("nav.speakers")}</Link>
               </li>
+              */}
               <li className="text-PaleCerulean dark:text-darkmuted sm:text-xl text-lg font-normal transition-all duration-0.4s hover:text-primary dark:hover:text-primary">
                 <Link href="/schedules">{t("nav.schedules")}</Link>
               </li>
               <li className="text-PaleCerulean dark:text-darkmuted sm:text-xl text-lg font-normal transition-all duration-0.4s hover:text-primary dark:hover:text-primary">
                 <Link href="/about">{t("footer.about")}</Link>
               </li>
+              {/* Hidden temporarily until sponsors page is published
               <li className="text-PaleCerulean dark:text-darkmuted sm:text-xl text-lg font-normal transition-all duration-0.4s hover:text-primary dark:hover:text-primary">
                 <Link href="/sponsors">{t("footer.sponsors")}</Link>
               </li>
+              */}
             </ul>
           </div>
 

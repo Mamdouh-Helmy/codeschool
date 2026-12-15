@@ -133,6 +133,7 @@ export default function PortfolioBuilderUI({ portfolio, onSave }: PortfolioBuild
     socialLinks: {},
     contactInfo: { email: "", phone: "", location: "" },
     isPublished: false,
+    username: "",
     views: 0,
     settings: { theme: "dark", layout: "standard" },
     userId: "",
@@ -193,6 +194,7 @@ export default function PortfolioBuilderUI({ portfolio, onSave }: PortfolioBuild
       socialLinks: portfolio.socialLinks || {},
       contactInfo: portfolio.contactInfo || { email: "", phone: "", location: "" },
       isPublished: portfolio.isPublished || false,
+      username: (portfolio as any).username || "",
       views: portfolio.views || 0,
       settings: portfolio.settings || { theme: "dark", layout: "standard" },
       userId:
@@ -285,8 +287,9 @@ export default function PortfolioBuilderUI({ portfolio, onSave }: PortfolioBuild
   };
 
   const portfolioId = getPortfolioId();
-  const previewUrl = portfolioId
-    ? `/portfolio/${portfolioId}?theme=${formData.settings?.theme || 'dark'}`
+  const publicSlug = (formData as any).username?.trim() || portfolioId;
+  const previewUrl = publicSlug
+    ? `/portfolio/${publicSlug}?theme=${formData.settings?.theme || 'dark'}`
     : null;
 
   // ✅ اسم صاحب البورتفوليو — جاي من populate بتاع userId في الـ API،
@@ -307,7 +310,7 @@ export default function PortfolioBuilderUI({ portfolio, onSave }: PortfolioBuild
   const renderSection = (): React.ReactNode => {
     const props = { data: formData, onChange: updateFormData };
     switch (activeSection) {
-      case "basic": return <BasicInfoSection {...props} ownerName={ownerName} />;
+      case "basic": return <BasicInfoSection {...props} ownerName={ownerName} portfolioId={portfolioId} />;
       case "experience": return <ExperienceSection   {...props} />;
       case "education": return <EducationSection    {...props} />;
       case "skills": return <SkillsSection       {...props} />;
