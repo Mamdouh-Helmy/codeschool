@@ -120,7 +120,6 @@ const meetingLinkSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-meetingLinkSchema.index({ link: 1 }, { unique: true });
 meetingLinkSchema.index({ status: 1 });
 meetingLinkSchema.index({ platform: 1 });
 meetingLinkSchema.index({ isDeleted: 1 });

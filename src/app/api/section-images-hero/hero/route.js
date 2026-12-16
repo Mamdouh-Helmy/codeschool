@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import SectionImageHero from "../../../models/SectionImageHero";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 // GET - جلب بيانات الـ Hero مع دعم اللغات
 export async function GET(request) {
@@ -23,7 +23,8 @@ export async function GET(request) {
 
     // جلب بيانات الـ Hero مع التصفية باللغة
     const heroData = await SectionImageHero.find(filter)
-      .sort({ displayOrder: 1, createdAt: -1 });
+      .sort({ displayOrder: 1, createdAt: -1 })
+      .lean();
 
     return NextResponse.json({
       success: true,

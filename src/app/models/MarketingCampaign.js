@@ -518,7 +518,6 @@ const marketingCampaignSchema = new mongoose.Schema({
 });
 
 // Indexes
-marketingCampaignSchema.index({ code: 1 }, { unique: true });
 marketingCampaignSchema.index({ status: 1 });
 marketingCampaignSchema.index({ 'metadata.createdAt': -1 });
 marketingCampaignSchema.index({ 'schedule.startDate': 1 });

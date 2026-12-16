@@ -55,7 +55,6 @@ const TemplateVariableSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-TemplateVariableSchema.index({ key: 1 }, { unique: true });
 TemplateVariableSchema.index({ group: 1 });
 TemplateVariableSchema.index({ isActive: 1 });
 

@@ -25,7 +25,6 @@ const BlogSubscriberSchema = new mongoose.Schema(
 );
 
 // Index for better query performance
-BlogSubscriberSchema.index({ email: 1 });
 BlogSubscriberSchema.index({ isActive: 1 });
 
 export default mongoose.models.BlogSubscriber ||

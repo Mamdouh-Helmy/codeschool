@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import DashboardLayout from "@/components/Dashboard/DashboardLayout";
 import { getCurrentUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardRootLayout({
   children,
 }: {

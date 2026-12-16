@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DM_Sans } from "next/font/google";
-import { getServerSession } from "next-auth";
 import { getServerLocale } from "@/lib/seo";
 
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "react-hot-toast";
 import NextTopLoader from "nextjs-toploader";
-
-import { authOptions } from "@/lib/authOptions";
 
 import { AuthDialogProvider } from "./context/AuthDialogContext";
 import { LocaleProvider } from "./context/LocaleContext";
@@ -36,10 +33,6 @@ export default async function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   const initialLocale = await getServerLocale();
 
-  // بتستخدم authOptions عشان تجيب الـ session كاملة بما فيها role
-  // من أول render على السيرفر (بدل ما تستنى الـ client يجيبها)
-  const session = await getServerSession(authOptions);
-
   return (
     <html
       lang={initialLocale}
@@ -48,7 +41,7 @@ export default async function RootLayout({
     >
       <body className={dmsans.className}>
         <AuthDialogProvider>
-          <SessionProviderComp session={session}>
+          <SessionProviderComp>
             <LocaleProvider initialLocale={initialLocale}>
               <I18nProvider>
                 <ThemeProvider
