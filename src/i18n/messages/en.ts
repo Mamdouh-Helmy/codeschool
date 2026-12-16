@@ -4960,6 +4960,17 @@ const en = {
   "curriculum.folders.lessons": "lessons",
   "curriculum.folders.projects": "projects",
   "curriculum.folders.openHint": "Click to view stages",
+  "curriculum.folders.search": "Search stages in Arabic, English, or platform...",
+  "curriculum.folders.searchFolders": "Search folders...",
+  "curriculum.folders.uncategorized": "Uncategorized Stages",
+  "curriculum.folders.addStageHere": "Add Stage Here",
+  "curriculum.folders.manageAges": "Age Categories",
+  "curriculum.folders.allTypes": "All Types",
+  "curriculum.folders.showing": "Showing",
+  "curriculum.folders.of": "of",
+  "curriculum.folders.perPage": "page",
+  "curriculum.folders.confirmDeleteStage": "Are you sure you want to delete this stage?",
+  "curriculum.folders.lockedHint": "This stage already belongs to a folder. Remove it from its current folder first before moving it.",
 };
 
 export default en;

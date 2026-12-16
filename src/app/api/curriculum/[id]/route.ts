@@ -56,6 +56,34 @@ export async function PUT(
       );
     }
 
+    // ✅ منع إضافة مرحلة إلى فولدر آخر إذا كانت مرتبطة بفولدر حالي بالفعل
+    if (body.category_id) {
+      const existingStage = await CurriculumStage.findById(id)
+        .select('category_id')
+        .lean();
+
+      if (!existingStage) {
+        return NextResponse.json(
+          { success: false, message: 'Stage not found' },
+          { status: 404 }
+        );
+      }
+
+      if (
+        existingStage.category_id &&
+        existingStage.category_id.toString() !== String(body.category_id)
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              'This stage is already assigned to another folder. Remove it from its current folder first.',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const updatedStage = await CurriculumStage.findByIdAndUpdate(
       id,
       body,

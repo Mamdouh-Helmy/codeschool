@@ -527,8 +527,9 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                             </label>
                             <select
                                 value={typeof form.category_id === 'string' ? form.category_id : ''}
+                                disabled={Boolean(initial?._id && initial?.category_id)}
                                 onChange={(e) => setForm((prev) => ({ ...prev, category_id: e.target.value }))}
-                                className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 transition-all duration-200"
+                                className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                                 <option value="">{t('curriculum.noFolder') || 'Uncategorized'}</option>
                                 {folderCategories.map((fc) => (
@@ -537,6 +538,12 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                                     </option>
                                 ))}
                             </select>
+                            {Boolean(initial?._id && initial?.category_id) && (
+                                <p className="mt-1 text-[11px] text-SlateBlueText dark:text-darktext">
+                                    {t('curriculum.folders.lockedHint') ||
+                                        'Stage belongs to this folder. Remove it from the folder first to assign it elsewhere.'}
+                                </p>
+                            )}
                         </div>
 
                         {/* عرض البيانات المنسوخة من الفئة العمرية */}

@@ -5073,6 +5073,17 @@ const ar = {
   "curriculum.folders.lessons": "درس",
   "curriculum.folders.projects": "مشروع",
   "curriculum.folders.openHint": "اضغط لعرض المراحل",
+  "curriculum.folders.search": "ابحث في المراحل بالعربي أو الإنجليزي أو المنصة...",
+  "curriculum.folders.searchFolders": "ابحث عن مجلد...",
+  "curriculum.folders.uncategorized": "مراحل غير مصنفة",
+  "curriculum.folders.addStageHere": "إضافة مرحلة هنا",
+  "curriculum.folders.manageAges": "الفئات العمرية",
+  "curriculum.folders.allTypes": "كل الأنواع",
+  "curriculum.folders.showing": "عرض",
+  "curriculum.folders.of": "من",
+  "curriculum.folders.perPage": "صفحة",
+  "curriculum.folders.confirmDeleteStage": "هل أنت متأكد من حذف هذه المرحلة؟",
+  "curriculum.folders.lockedHint": "هذه المرحلة مضافة بالفعل داخل هذا المجلد. قم بإزالتها من المجلد أولاً لإضافتها في مجلد آخر.",
 };
 
 export default ar;

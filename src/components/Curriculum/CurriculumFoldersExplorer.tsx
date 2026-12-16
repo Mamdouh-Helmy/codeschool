@@ -1,9 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
-import { Folder, FolderOpen, Clock, BookOpen, Layers, ChevronDown } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Folder,
+  FolderOpen,
+  Clock,
+  BookOpen,
+  Layers,
+  ChevronDown,
+} from "lucide-react";
 import { useLocale } from "@/app/context/LocaleContext";
 import { useI18n } from "@/i18n/I18nProvider";
+import {
+  SmartSearchInput,
+  PaginationBar,
+} from "@/components/Curriculum/CurriculumUIPrimitives";
+import { matchesSmartSearch } from "@/lib/smartSearch";
 
 export interface PublicCategory {
   _id: string;
@@ -39,14 +51,38 @@ export default function CurriculumFoldersExplorer({
   const [openFolderId, setOpenFolderId] = useState<string | null>(
     categories[0]?._id || null,
   );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
 
-  if (categories.length === 0) return null;
+  useEffect(() => {
+    setPage(1);
+  }, [openFolderId, searchQuery, pageSize]);
 
   const isAr = locale === "ar";
   const activeFolder = categories.find((c) => c._id === openFolderId) || null;
-  const activeStages = activeFolder
-    ? stages.filter((s) => s.category_id === activeFolder._id)
-    : [];
+
+  const filteredStages = useMemo(() => {
+    if (!activeFolder) return [];
+    return stages.filter((s) => {
+      if (s.category_id !== activeFolder._id) return false;
+      return matchesSmartSearch(searchQuery, [
+        s.title_ar,
+        s.title_en,
+        s.platform,
+        s.description_ar,
+        s.description_en,
+        s.duration,
+      ]);
+    });
+  }, [activeFolder, stages, searchQuery]);
+
+  const pagedStages = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredStages.slice(start, start + pageSize);
+  }, [filteredStages, page, pageSize]);
+
+  if (categories.length === 0) return null;
 
   return (
     <section className="py-12 bg-IcyBreeze/50 dark:bg-darkmode border-b border-PowderBlueBorder dark:border-dark_border">
@@ -113,10 +149,10 @@ export default function CurriculumFoldersExplorer({
           })}
         </div>
 
-        {/* Opened Folder Stages */}
+        {/* Opened Folder Stages with Smart Search & Pagination */}
         {activeFolder && (
           <div className="rounded-2xl bg-white dark:bg-darklight border border-PowderBlueBorder dark:border-dark_border p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between border-b border-PowderBlueBorder dark:border-dark_border pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-PowderBlueBorder dark:border-dark_border pb-4">
               <div className="flex items-center gap-3">
                 <FolderOpen
                   className="w-6 h-6"
@@ -125,19 +161,27 @@ export default function CurriculumFoldersExplorer({
                 <h3 className="text-xl font-bold text-MidnightNavyText dark:text-white">
                   {activeFolder.name}
                 </h3>
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-primary/10 text-primary">
+                  {filteredStages.length}
+                </span>
               </div>
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-primary/10 text-primary">
-                {activeStages.length} {t("curriculum.folders.stagesCount")}
-              </span>
+
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder={t("curriculum.folders.search")}
+                resultsCount={filteredStages.length}
+                className="w-full sm:w-80"
+              />
             </div>
 
-            {activeStages.length === 0 ? (
-              <p className="text-sm text-SlateBlueText dark:text-darktext py-4 text-center">
+            {pagedStages.length === 0 ? (
+              <p className="text-sm text-SlateBlueText dark:text-darktext py-6 text-center">
                 {t("curriculum.folders.emptyStages")}
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {activeStages.map((st) => (
+                {pagedStages.map((st) => (
                   <div
                     key={st._id}
                     className="rounded-xl bg-IcyBreeze/60 dark:bg-darkmode border border-PowderBlueBorder dark:border-dark_border p-5 flex flex-col justify-between gap-3 hover:border-primary/50 transition-colors"
@@ -179,6 +223,18 @@ export default function CurriculumFoldersExplorer({
                 ))}
               </div>
             )}
+
+            <PaginationBar
+              page={page}
+              totalItems={filteredStages.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              isRtl={isAr}
+              showingLabel={t("curriculum.folders.showing")}
+              ofLabel={t("curriculum.folders.of")}
+              perPageLabel={t("curriculum.folders.perPage")}
+            />
           </div>
         )}
       </div>
