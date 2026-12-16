@@ -12,6 +12,7 @@ import { ABOUT_CONTENT } from "@/components/About/aboutContent";
 import "@/components/About/about.css";
 import { connectDB } from "@/lib/mongodb";
 import AboutSettings from "@/app/models/AboutSettings";
+import { buildLocalizedMetadata, getServerLocale } from "@/lib/seo";
 
 export const revalidate = 60;
 
@@ -22,10 +23,19 @@ const display = Baloo_Bhaijaan_2({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "About | CodeSchool",
-  description: "تعرّف على قصة CodeSchool ورسالتنا في تعليم البرمجة للأطفال والمبتدئين",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return buildLocalizedMetadata({
+    path: "/about",
+    locale,
+    titleAr: "عن الأكاديمية | كود سكول - CodeSchool",
+    titleEn: "About Us | CodeSchool",
+    descriptionAr:
+      "تعرّف على قصة كود سكول ورسالتنا ورؤيتنا في تعليم البرمجة للأطفال والمبتدئين.",
+    descriptionEn:
+      "Learn about CodeSchool's story, mission, vision, and approach to teaching kids coding.",
+  });
+}
 
 export default async function AboutPage() {
   let initialData = ABOUT_CONTENT;

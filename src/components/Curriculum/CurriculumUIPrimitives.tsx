@@ -27,17 +27,17 @@ export function SmartSearchInput({
 }) {
   return (
     <div className={`relative flex items-center ${className}`}>
-      <Search className="w-4 h-4 text-SlateBlueText dark:text-darktext absolute start-3.5 pointer-events-none" />
+      <Search className="w-4 h-4 text-primary absolute start-3.5 pointer-events-none" />
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze/80 dark:bg-dark_input ps-10 pe-20 py-2.5 text-sm text-MidnightNavyText dark:text-white placeholder:text-SlateBlueText/70 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
+        className="w-full h-11 rounded-xl border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze/80 dark:bg-dark_input ps-10 pe-16 text-sm text-MidnightNavyText dark:text-white placeholder:text-SlateBlueText/70 focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
       />
       <div className="absolute end-2.5 flex items-center gap-1.5">
         {value && typeof resultsCount === "number" && (
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
             {resultsCount}
           </span>
         )}
@@ -109,7 +109,7 @@ export function CustomSelectBox({
       <button
         type="button"
         onClick={() => setOpen((p) => !p)}
-        className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm transition-all text-start ${
+        className={`w-full h-11 flex items-center justify-between gap-2 rounded-xl border px-3.5 text-sm transition-all text-start ${
           open
             ? "border-primary ring-2 ring-primary/20 bg-white dark:bg-darkmode"
             : "border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze/80 dark:bg-dark_input hover:border-primary/50"
@@ -118,15 +118,15 @@ export function CustomSelectBox({
         <span
           className={`truncate ${
             selected
-              ? "font-medium text-MidnightNavyText dark:text-white"
+              ? "font-semibold text-MidnightNavyText dark:text-white"
               : "text-SlateBlueText dark:text-darktext"
           }`}
         >
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 text-SlateBlueText transition-transform duration-200 ${
-            open ? "rotate-180 text-primary" : ""
+          className={`w-4 h-4 shrink-0 text-primary transition-transform duration-200 ${
+            open ? "rotate-180" : ""
           }`}
         />
       </button>
@@ -136,14 +136,14 @@ export function CustomSelectBox({
           {searchable && options.length > 4 && (
             <div className="p-2 border-b border-PowderBlueBorder dark:border-dark_border">
               <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-SlateBlueText absolute start-2.5" />
+                <Search className="w-3.5 h-3.5 text-primary absolute start-2.5" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   autoFocus
-                  className="w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input ps-8 pe-2.5 py-1.5 text-xs text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none"
+                  className="w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input ps-8 pe-2.5 py-2 text-xs text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none"
                 />
               </div>
             </div>
@@ -168,7 +168,7 @@ export function CustomSelectBox({
                     }}
                     className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-start text-xs transition ${
                       isActive
-                        ? "bg-primary/10 text-primary font-semibold"
+                        ? "bg-primary/15 text-primary font-semibold"
                         : "text-MidnightNavyText dark:text-white hover:bg-IcyBreeze dark:hover:bg-dark_input"
                     }`}
                   >
@@ -182,7 +182,7 @@ export function CustomSelectBox({
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {opt.badge && (
-                        <span className="px-1.5 py-0.5 rounded bg-IcyBreeze dark:bg-dark_input text-[10px] font-medium text-SlateBlueText dark:text-darktext">
+                        <span className="px-2 py-0.5 rounded bg-IcyBreeze dark:bg-dark_input text-[10px] font-medium text-SlateBlueText dark:text-darktext">
                           {opt.badge}
                         </span>
                       )}
@@ -199,7 +199,7 @@ export function CustomSelectBox({
   );
 }
 
-/* ─── Pagination Bar ─────────────────────────────────────── */
+/* ─── Modern Pill Pagination Bar ─────────────────────────── */
 export function PaginationBar({
   page,
   totalItems,
@@ -237,54 +237,68 @@ export function PaginationBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-PowderBlueBorder dark:border-dark_border">
-      <div className="flex items-center gap-3 text-xs text-SlateBlueText dark:text-darktext">
-        <span>
-          {showingLabel} <strong className="text-MidnightNavyText dark:text-white">{start}-{end}</strong>{" "}
-          {ofLabel} <strong className="text-MidnightNavyText dark:text-white">{totalItems}</strong>
+    <div className="mt-2 pt-4 border-t border-PowderBlueBorder dark:border-dark_border flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Left/Start: Summary + Quick Page-Size Pills */}
+      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+        <span className="text-xs text-SlateBlueText dark:text-darktext bg-IcyBreeze dark:bg-dark_input px-3 py-1.5 rounded-lg border border-PowderBlueBorder dark:border-dark_border">
+          {showingLabel}{" "}
+          <strong className="text-MidnightNavyText dark:text-white font-bold">
+            {start}–{end}
+          </strong>{" "}
+          {ofLabel}{" "}
+          <strong className="text-primary font-bold">{totalItems}</strong>
         </span>
 
-        {onPageSizeChange && (
-          <select
-            value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            aria-label={perPageLabel}
-            className="rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-2 py-1 text-xs text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none"
-          >
+        {onPageSizeChange && totalItems > 6 && (
+          <div className="inline-flex items-center gap-1 rounded-xl bg-IcyBreeze dark:bg-dark_input p-1 border border-PowderBlueBorder dark:border-dark_border">
+            <span className="text-[11px] text-SlateBlueText dark:text-darktext px-2">
+              {perPageLabel}:
+            </span>
             {[6, 9, 12, 24].map((sz) => (
-              <option key={sz} value={sz}>
-                {sz} / {perPageLabel}
-              </option>
+              <button
+                key={sz}
+                type="button"
+                onClick={() => onPageSizeChange(sz)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                  pageSize === sz
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-SlateBlueText dark:text-darktext hover:text-MidnightNavyText dark:hover:text-white"
+                }`}
+              >
+                {sz}
+              </button>
             ))}
-          </select>
+          </div>
         )}
       </div>
 
+      {/* Right/End: Page Buttons */}
       {totalPages > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="inline-flex items-center gap-1.5 bg-IcyBreeze dark:bg-dark_input p-1.5 rounded-xl border border-PowderBlueBorder dark:border-dark_border">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="p-2 rounded-lg border border-PowderBlueBorder dark:border-dark_border text-MidnightNavyText dark:text-white hover:border-primary disabled:opacity-40 disabled:pointer-events-none transition"
+            aria-label="Previous page"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-MidnightNavyText dark:text-white hover:bg-white dark:hover:bg-darkmode disabled:opacity-35 disabled:pointer-events-none transition"
           >
             {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
 
           {pages.map((p, idx) =>
             p === "..." ? (
-              <span key={`dots-${idx}`} className="px-2 text-xs text-SlateBlueText">
-                ...
+              <span key={`dots-${idx}`} className="px-1.5 text-xs text-SlateBlueText">
+                •••
               </span>
             ) : (
               <button
                 key={p}
                 type="button"
                 onClick={() => onPageChange(p)}
-                className={`min-w-[34px] h-8 px-2.5 rounded-lg text-xs font-semibold transition ${
+                className={`min-w-[32px] h-8 px-2.5 rounded-lg text-xs font-bold transition ${
                   p === page
                     ? "bg-primary text-white shadow-sm"
-                    : "border border-PowderBlueBorder dark:border-dark_border text-MidnightNavyText dark:text-white hover:border-primary"
+                    : "text-SlateBlueText dark:text-darktext hover:bg-white dark:hover:bg-darkmode hover:text-MidnightNavyText dark:hover:text-white"
                 }`}
               >
                 {p}
@@ -296,7 +310,8 @@ export function PaginationBar({
             type="button"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="p-2 rounded-lg border border-PowderBlueBorder dark:border-dark_border text-MidnightNavyText dark:text-white hover:border-primary disabled:opacity-40 disabled:pointer-events-none transition"
+            aria-label="Next page"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-MidnightNavyText dark:text-white hover:bg-white dark:hover:bg-darkmode disabled:opacity-35 disabled:pointer-events-none transition"
           >
             {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>

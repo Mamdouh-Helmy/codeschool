@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from "react";
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
-/** يعدّ من 0 للرقم المطلوب أول ما العنصر يظهر في الشاشة */
+/**
+ * Starts with the real target value for SSR/crawlers (never 0 in static HTML),
+ * then animates smoothly from 0 to target once scrolled into view on the client.
+ */
 export function useCountUp(target: number, duration = 1800) {
   const ref = useRef<HTMLDivElement>(null);
-  const [value, setValue] = useState(0);
+  const [value, setValue] = useState(target);
 
   useEffect(() => {
+    setValue(target);
     const element = ref.current;
-    if (!element) return;
+    if (!element || typeof IntersectionObserver === "undefined") return;
 
     let frame = 0;
     const observer = new IntersectionObserver(
@@ -27,7 +31,7 @@ export function useCountUp(target: number, duration = 1800) {
         };
         frame = requestAnimationFrame(tick);
       },
-      { threshold: 0.4 }
+      { threshold: 0.4 },
     );
 
     observer.observe(element);

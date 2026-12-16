@@ -11,14 +11,23 @@ import TicketSection from "@/components/Home/TicketSection";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumCategory from "@/app/models/CurriculumCategory";
 import CurriculumStage from "@/app/models/CurriculumStage";
+import { buildLocalizedMetadata, getServerLocale } from "@/lib/seo";
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: "Curriculum | المناهج التعليمية | Code School",
-  description:
-    "Explore Code School coding curriculum categories and learning stages.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return buildLocalizedMetadata({
+    path: "/curriculum",
+    locale,
+    titleAr: "المناهج التعليمية | كود سكول - Code School",
+    titleEn: "Curriculum | Code School",
+    descriptionAr:
+      "استكشف مناهج كود سكول ومسارات تعلم البرمجة للأطفال والناشئين حسب الفئة العمرية.",
+    descriptionEn:
+      "Explore Code School coding curriculum categories and learning stages.",
+  });
+}
 
 export default async function CurriculumPage() {
   const breadcrumbLinks = [

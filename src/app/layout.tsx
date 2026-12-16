@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { DM_Sans } from "next/font/google";
-import { cookies } from "next/headers";
 import { getServerSession } from "next-auth";
+import { getServerLocale } from "@/lib/seo";
 
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "react-hot-toast";
@@ -29,16 +29,12 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://codeschool.online"),
   title: "CodeSchool",
   description: "منصة تعليمية لتعليم البرمجة للأطفال والمبتدئين",
-  alternates: { canonical: "./" },
 };
 
 export default async function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const cookieStore = await cookies();
-  const initialLocale = (
-    cookieStore.get("app_locale")?.value === "ar" ? "ar" : "en"
-  ) as "ar" | "en";
+  const initialLocale = await getServerLocale();
 
   // بتستخدم authOptions عشان تجيب الـ session كاملة بما فيها role
   // من أول render على السيرفر (بدل ما تستنى الـ client يجيبها)

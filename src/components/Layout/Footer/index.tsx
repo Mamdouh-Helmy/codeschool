@@ -17,10 +17,11 @@ const Footer: FC = () => {
       return;
     }
 
-    if (loading) {
+    if (loading || isSubmittingRef.current) {
       return;
     }
 
+    isSubmittingRef.current = true;
     setLoading(true);
 
     try {
@@ -44,6 +45,7 @@ const Footer: FC = () => {
       console.error('Error subscribing to newsletter:', error);
       toast.error("An error occurred. Please try again.");
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };

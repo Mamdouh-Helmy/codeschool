@@ -34,15 +34,21 @@ export function LocaleProvider({ children, initialLocale = "en" as SupportedLoca
   const [locale, setLocaleState] = useState<SupportedLocale>(initialLocale);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // ✅ hydrate من localStorage مرة واحدة فقط
+  // ✅ hydrate من URL (?lang=ar|en) أولاً ثم localStorage
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get("lang");
+      if (urlLang === "en" || urlLang === "ar") {
+        setLocaleState(urlLang);
+        return;
+      }
       const saved = localStorage.getItem(LOCALE_STORAGE_KEY) as SupportedLocale | null;
       if (saved === "en" || saved === "ar") {
         setLocaleState(saved);
       }
     } catch (error) {
-      console.error("Error reading locale from localStorage:", error);
+      console.error("Error reading locale:", error);
     } finally {
       setIsInitialized(true);
     }
@@ -67,6 +73,21 @@ export function LocaleProvider({ children, initialLocale = "en" as SupportedLoca
       const dir = l === "ar" ? "rtl" : "ltr";
       document.documentElement.setAttribute("dir", dir);
       document.documentElement.setAttribute("lang", l);
+
+      // ✅ إبقاء ?lang=ar في الرابط عند اختيار العربية لكي يفتح الرابط بنفس اللغة عند نسخه في نافذة خاصة
+      try {
+        const url = new URL(window.location.href);
+        const currentParam = url.searchParams.get("lang");
+        if (l === "ar" && currentParam !== "ar") {
+          url.searchParams.set("lang", "ar");
+          window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        } else if (l === "en" && currentParam === "ar") {
+          url.searchParams.delete("lang");
+          window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+        }
+      } catch {
+        // ignore URL update failures
+      }
     }, 300), // 300ms debounce
     []
   );

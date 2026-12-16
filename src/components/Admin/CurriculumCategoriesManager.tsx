@@ -490,7 +490,7 @@ export default function CurriculumCategoriesManager() {
       ) : (
         <div className="space-y-6">
           {/* Folders Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {categories.map((cat) => {
               const isSelected = selectedFolderId === cat._id;
               const count = stages.filter(
@@ -594,75 +594,74 @@ export default function CurriculumCategoriesManager() {
 
           {/* Opened Folder Content Panel */}
           <div className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-5">
-            {/* Folder Toolbar: Title + Smart Search + Custom Select Filter + Quick Assign + Add Stage */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-PowderBlueBorder dark:border-dark_border pb-4">
-              <div className="flex items-center gap-2.5">
+            {/* Folder Header Row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-PowderBlueBorder dark:border-dark_border pb-4">
+              <div className="flex items-center gap-3 min-w-0">
                 {selectedFolder ? (
                   <FolderOpen
-                    className="w-6 h-6"
+                    className="w-6 h-6 shrink-0"
                     style={{ color: selectedFolder.color || "#ff6700" }}
                   />
                 ) : (
-                  <Inbox className="w-6 h-6 text-SlateBlueText" />
+                  <Inbox className="w-6 h-6 text-SlateBlueText shrink-0" />
                 )}
-                <h3 className="text-lg font-bold text-MidnightNavyText dark:text-white">
+                <h3 className="text-xl font-bold text-MidnightNavyText dark:text-white truncate whitespace-nowrap">
                   {selectedFolder
                     ? selectedFolder.name
                     : t("curriculum.folders.uncategorized")}
                 </h3>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-bold shrink-0">
                   {filteredStages.length}
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <SmartSearchInput
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  placeholder={t("curriculum.folders.search")}
-                  resultsCount={filteredStages.length}
-                  className="w-full sm:w-72"
-                />
+              {selectedFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingStage({ category_id: selectedFolder._id } as any);
+                    setStageModalOpen(true);
+                  }}
+                  className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2 shadow-sm shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t("curriculum.folders.addStageHere")}</span>
+                </button>
+              )}
+            </div>
 
+            {/* Clean Search & Filter Toolbar */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+              <SmartSearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder={t("curriculum.folders.search")}
+                resultsCount={filteredStages.length}
+                className={selectedFolder && unassignedStages.length > 0 ? "md:col-span-5" : "md:col-span-8"}
+              />
+
+              <CustomSelectBox
+                value={langFilter}
+                onChange={setLangFilter}
+                options={langOptions}
+                placeholder={t("curriculum.folders.allTypes")}
+                searchable={false}
+                className={selectedFolder && unassignedStages.length > 0 ? "md:col-span-3" : "md:col-span-4"}
+              />
+
+              {selectedFolder && unassignedStages.length > 0 && (
                 <CustomSelectBox
-                  value={langFilter}
-                  onChange={setLangFilter}
-                  options={langOptions}
-                  placeholder={t("curriculum.folders.allTypes")}
-                  searchable={false}
-                  className="w-full sm:w-52"
+                  value={assignStageId}
+                  onChange={(val) => {
+                    setAssignStageId("");
+                    if (val) updateStageFolder(val, selectedFolder._id);
+                  }}
+                  options={uncategorizedOptions}
+                  placeholder={t("curriculum.folders.assignStage")}
+                  searchPlaceholder={t("curriculum.folders.search")}
+                  className="md:col-span-4"
                 />
-
-                {selectedFolder && unassignedStages.length > 0 && (
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <CustomSelectBox
-                      value={assignStageId}
-                      onChange={(val) => {
-                        setAssignStageId("");
-                        if (val) updateStageFolder(val, selectedFolder._id);
-                      }}
-                      options={uncategorizedOptions}
-                      placeholder={t("curriculum.folders.assignStage")}
-                      searchPlaceholder={t("curriculum.folders.search")}
-                      className="w-full sm:w-64"
-                    />
-                  </div>
-                )}
-
-                {selectedFolder && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingStage({ category_id: selectedFolder._id } as any);
-                      setStageModalOpen(true);
-                    }}
-                    className="bg-primary hover:bg-primary/90 text-white px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-sm"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{t("curriculum.folders.addStageHere")}</span>
-                  </button>
-                )}
-              </div>
+              )}
             </div>
 
             {/* Stages Grid */}

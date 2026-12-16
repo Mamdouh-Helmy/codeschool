@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Hero from '@/components/Home/Hero';
 import YoungStars from '@/components/Home/YoungStars';
 import Projects from '@/components/Home/Projects';
@@ -8,6 +9,21 @@ import Upcoming from '@/components/Home/Upcoming';
 import Testimonials from '@/components/Home/Testimonials';
 import { connectDB } from "@/lib/mongodb";
 import SectionImageHero from "@/app/models/SectionImageHero";
+import { buildLocalizedMetadata, getServerLocale } from "@/lib/seo";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  return buildLocalizedMetadata({
+    path: "/",
+    locale,
+    titleAr: "Code School | كود سكول - تعليم البرمجة للأطفال والناشئين",
+    titleEn: "Code School | Coding Academy for Kids & Teens",
+    descriptionAr:
+      "منصة كود سكول لتعليم البرمجة للأطفال والمبتدئين بمشاريع حقيقية ومدربين متخصصين.",
+    descriptionEn:
+      "Code School teaches kids and teens coding by building real projects with dedicated instructors.",
+  });
+}
 
 async function getHeroContent() {
   try {

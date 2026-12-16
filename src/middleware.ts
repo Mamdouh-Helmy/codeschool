@@ -18,6 +18,26 @@ export async function middleware(req: NextRequest) {
   const isProtectedRoute = protectedRoutes.some((route) =>
     pathname.startsWith(route)
   );
+  const isAuthPage =
+    pathname.startsWith("/signin") || pathname.startsWith("/signup");
+
+  const langParam = req.nextUrl.searchParams.get("lang");
+  const validLang = langParam === "ar" || langParam === "en" ? langParam : null;
+
+  // Fast-path for public pages: propagate ?lang=ar|en to SSR headers & cookie without token lookup
+  if (!isProtectedRoute && !isAuthPage) {
+    if (!validLang) return NextResponse.next();
+
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-locale", validLang);
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.cookies.set("app_locale", validLang, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    return res;
+  }
 
   const token = await getToken({
     req,
@@ -107,14 +127,6 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/admin/:path*",
-    "/dashboard/:path*",
-    "/instructor/:path*",
-    "/profile/:path*",
-    "/marketing/:path*",
-    "/guest/:path*",
-    "/portfolio/builder",
-    "/signin",
-    "/signup",
+    "/((?!api|_next/static|_next/image|favicon.ico|images|robots.txt|sitemap.xml).*)",
   ],
 };

@@ -235,10 +235,12 @@ const Header: React.FC = () => {
           }`}
       >
         <div className="container">
-          <div className="flex items-center justify-between py-6">
-            <Logo />
+          <div className="flex items-center justify-between gap-4 xl:gap-6 py-5">
+            <div className="shrink-0">
+              <Logo />
+            </div>
             {!loading && (
-              <ul className="hidden lg:flex flex-grow items-center justify-center gap-6">
+              <ul className="hidden lg:flex flex-1 items-center justify-center gap-4 xl:gap-6 min-w-0">
                 {headerData.map((item, index) => (
                   <HeaderLink key={index} item={item} />
                 ))}
@@ -251,7 +253,7 @@ const Header: React.FC = () => {
                         closeAllDropdowns();
                         setMarketingDropdownOpen(!marketingDropdownOpen);
                       }}
-                      className="flex items-center text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
+                      className="flex items-center gap-1 whitespace-nowrap text-sm xl:text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
                     >
                       {t("nav.dashboard") || "لوحة التسويق"}
                       <svg
@@ -309,7 +311,7 @@ const Header: React.FC = () => {
                         closeAllDropdowns();
                         setInstructorDropdownOpen(!instructorDropdownOpen);
                       }}
-                      className="flex items-center text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
+                      className="flex items-center gap-1 whitespace-nowrap text-sm xl:text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
                     >
                       {t("nav.instructorDashboard") || "لوحة المدرب"}
                       <svg
@@ -360,7 +362,7 @@ const Header: React.FC = () => {
                         closeAllDropdowns();
                         setStudentDropdownOpen(!studentDropdownOpen);
                       }}
-                      className="flex items-center text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
+                      className="flex items-center gap-1 whitespace-nowrap text-sm xl:text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
                     >
                       {t("nav.studentDashboard") || "لوحة الطالب"}
                       <svg
@@ -412,7 +414,7 @@ const Header: React.FC = () => {
                         closeAllDropdowns();
                         setAdminDropdownOpen(!adminDropdownOpen);
                       }}
-                      className="flex items-center text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
+                      className="flex items-center gap-1 whitespace-nowrap text-sm xl:text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
                     >
                       {t("nav.adminDashboard") || "لوحة الأدمن"}
                       <svg
@@ -464,7 +466,7 @@ const Header: React.FC = () => {
                         closeAllDropdowns();
                         setGuestDropdownOpen(!guestDropdownOpen);
                       }}
-                      className="flex items-center text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
+                      className="flex items-center gap-1 whitespace-nowrap text-sm xl:text-base font-medium text-gray-600 dark:text-gray-300 hover:text-primary transition-colors duration-200"
                     >
                       {t("nav.guestDashboard") || "لوحة الزائر"}
                       <svg
@@ -550,11 +552,11 @@ const Header: React.FC = () => {
               </ul>
             )}
 
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center gap-3 shrink-0">
               <button
                 aria-label="Toggle language"
                 onClick={toggleLocale}
-                className="text-sm px-3 py-1 rounded border border-slate-300 dark:border-dark_border dark:text-white"
+                className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 dark:border-dark_border dark:text-white whitespace-nowrap hover:border-primary transition-colors"
               >
                 {locale === "en" ? "العربية" : "English"}
               </button>
@@ -596,7 +598,7 @@ const Header: React.FC = () => {
                 <>
                   <button
                     onClick={() => setIsProfileOpen(true)}
-                    className="flex items-center space-x-2 rounded-full p-1 hover:bg-gray-100 dark:hover:bg-darkhover transition-all duration-200"
+                    className="flex items-center gap-2 rounded-full p-1 hover:bg-gray-100 dark:hover:bg-darkhover transition-all duration-200 shrink-0"
                   >
                     <img
                       src={
@@ -605,7 +607,7 @@ const Header: React.FC = () => {
                           : DEFAULT_AVATAR
                       }
                       alt="user avatar"
-                      className="h-9 w-9 rounded-full object-cover border-2 border-transparent hover:border-primary transition-all duration-200"
+                      className="h-9 w-9 rounded-full object-cover border-2 border-transparent hover:border-primary transition-all duration-200 shrink-0"
                       onError={(e) => {
                         const img = e.target as HTMLImageElement;
                         if (!img.dataset.fallback) {
@@ -614,7 +616,7 @@ const Header: React.FC = () => {
                         }
                       }}
                     />
-                    <span className="hidden lg:block text-sm font-medium dark:text-white">
+                    <span className="hidden xl:block text-sm font-medium dark:text-white whitespace-nowrap max-w-[160px] truncate">
                       {localUser.name || localUser.email}
                     </span>
                   </button>
