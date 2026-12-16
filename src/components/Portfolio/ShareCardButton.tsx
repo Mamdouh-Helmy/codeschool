@@ -31,16 +31,16 @@ export default function ShareCardButton({
       type="button"
       onClick={handleShare}
       title="Share Card"
-      className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 px-4 py-3.5 text-sm font-semibold text-slate-100 transition-all active:scale-95"
+      className="inline-flex items-center justify-center gap-2 rounded-full border border-accent text-accent hover:bg-accent hover:text-darkmode px-5 py-3.5 text-sm font-semibold transition-all duration-300"
     >
       {copied ? (
         <>
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span className="text-emerald-300">Copied</span>
+          <Check className="w-4 h-4" />
+          <span>Copied</span>
         </>
       ) : (
         <>
-          <Share2 className="w-4 h-4 text-amber-300" />
+          <Share2 className="w-4 h-4" />
           <span>Share</span>
         </>
       )}

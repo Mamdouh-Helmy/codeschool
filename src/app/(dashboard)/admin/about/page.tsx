@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import {
   Save,
   Plus,
@@ -13,30 +14,29 @@ import {
   Flag,
   Megaphone,
   ExternalLink,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
+  Info,
 } from "lucide-react";
 import type { AboutContent, AboutLocale } from "@/components/About/aboutContent";
+import { useI18n } from "@/i18n/I18nProvider";
 
 type TabId = "hero" | "story" | "stats" | "principles" | "journey" | "cta";
 
-const TABS: { id: TabId; label: string; desc: string; icon: typeof Sparkles }[] = [
-  { id: "hero", label: "Hero", desc: "Headline & intro", icon: Sparkles },
-  { id: "story", label: "Story & Vision", desc: "Mission & narrative", icon: BookOpen },
-  { id: "stats", label: "Stats", desc: "Key numbers", icon: BarChart3 },
-  { id: "principles", label: "Principles", desc: "Teaching pillars", icon: Compass },
-  { id: "journey", label: "Journey", desc: "Milestones", icon: Flag },
-  { id: "cta", label: "Call to Action", desc: "Bottom banner", icon: Megaphone },
-];
-
 export default function AdminAboutPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<Record<AboutLocale, AboutContent> | null>(null);
   const [lang, setLang] = useState<AboutLocale>("ar");
   const [tab, setTab] = useState<TabId>("hero");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  const TABS: { id: TabId; label: string; icon: typeof Sparkles }[] = [
+    { id: "hero", label: t("cms.about.tabs.hero"), icon: Sparkles },
+    { id: "story", label: t("cms.about.tabs.story"), icon: BookOpen },
+    { id: "stats", label: t("cms.about.tabs.stats"), icon: BarChart3 },
+    { id: "principles", label: t("cms.about.tabs.principles"), icon: Compass },
+    { id: "journey", label: t("cms.about.tabs.journey"), icon: Flag },
+    { id: "cta", label: t("cms.about.tabs.cta"), icon: Megaphone },
+  ];
 
   useEffect(() => {
     fetch("/api/about", { cache: "no-store" })
@@ -57,7 +57,6 @@ export default function AdminAboutPage() {
   const handleSave = async () => {
     if (!data) return;
     setSaving(true);
-    setToast(null);
     try {
       const res = await fetch("/api/about", {
         method: "PUT",
@@ -65,13 +64,13 @@ export default function AdminAboutPage() {
         body: JSON.stringify(data),
       });
       const json = await res.json();
-      setToast(
-        json.success
-          ? { type: "ok", msg: "About page content saved and published successfully." }
-          : { type: "err", msg: json.message || "Failed to save." },
-      );
+      if (json.success) {
+        toast.success(t("cms.common.savedSuccess"));
+      } else {
+        toast.error(json.message || t("cms.common.saveError"));
+      }
     } catch {
-      setToast({ type: "err", msg: "Network error while saving." });
+      toast.error(t("cms.common.saveError"));
     } finally {
       setSaving(false);
     }
@@ -79,32 +78,28 @@ export default function AdminAboutPage() {
 
   if (loading || !data) {
     return (
-      <div className="p-10 flex items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin text-primary" />
-        <span>Loading About page studio...</span>
+      <div className="flex justify-center items-center p-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
       </div>
     );
   }
 
   const c = data[lang];
   const inputCls =
-    "w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition";
+    "w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-3.5 py-2.5 text-sm text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none transition";
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      {/* Top Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#061822] via-[#0c2635] to-[#121826] border border-white/10 p-6 sm:p-8 text-white shadow-xl">
-        <div className="pointer-events-none absolute -top-20 -right-16 h-60 w-60 rounded-full bg-primary/20 blur-3xl" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 border border-primary/30 px-3 py-1 text-xs font-semibold text-primary">
-              <Sparkles className="w-3.5 h-3.5" /> CMS Studio
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              About Page Manager
+    <div className="space-y-6">
+      {/* Native Dashboard Header Card */}
+      <div className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white flex items-center gap-3">
+              <Info className="w-7 h-7 text-primary" />
+              {t("cms.about.title")}
             </h1>
-            <p className="text-sm text-slate-300 max-w-xl">
-              Edit every section of the public <code className="text-primary">/about</code> experience in both Arabic and English.
+            <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
+              {t("cms.about.subtitle")}
             </p>
           </div>
 
@@ -113,18 +108,20 @@ export default function AdminAboutPage() {
               href="/about"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-2.5 text-xs font-semibold text-white transition"
+              className="bg-ElectricAqua hover:bg-ElectricAqua/90 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-all shadow-sm flex items-center gap-2"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>View /about</span>
+              <ExternalLink className="w-4 h-4" />
+              {t("cms.common.viewPage")}
             </a>
 
-            <div className="inline-flex rounded-xl bg-black/35 p-1 border border-white/10">
+            <div className="flex items-center gap-1 bg-IcyBreeze dark:bg-dark_input p-1 rounded-lg border border-PowderBlueBorder dark:border-dark_border">
               <button
                 type="button"
                 onClick={() => setLang("ar")}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  lang === "ar" ? "bg-primary text-white shadow" : "text-slate-300 hover:text-white"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                  lang === "ar"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-SlateBlueText dark:text-darktext"
                 }`}
               >
                 <Globe className="w-3.5 h-3.5" /> العربية
@@ -132,8 +129,10 @@ export default function AdminAboutPage() {
               <button
                 type="button"
                 onClick={() => setLang("en")}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  lang === "en" ? "bg-primary text-white shadow" : "text-slate-300 hover:text-white"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                  lang === "en"
+                    ? "bg-primary text-white shadow-sm"
+                    : "text-SlateBlueText dark:text-darktext"
                 }`}
               >
                 <Globe className="w-3.5 h-3.5" /> English
@@ -144,74 +143,50 @@ export default function AdminAboutPage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-amber-500 hover:brightness-110 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/25 transition disabled:opacity-50"
+              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{saving ? "Saving..." : "Save Changes"}</span>
+              <Save className="w-4 h-4" />
+              {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
             </button>
           </div>
         </div>
       </div>
 
-      {toast && (
-        <div
-          className={`flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm border ${
-            toast.type === "ok"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500 dark:text-emerald-400"
-              : "bg-red-500/10 border-red-500/30 text-red-500 dark:text-red-400"
-          }`}
-        >
-          {toast.type === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          <span>{toast.msg}</span>
-        </div>
-      )}
-
-      {/* Section Selector Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
+      {/* Native Dashboard Tabs */}
+      <div className="flex flex-wrap gap-2 bg-white dark:bg-darkmode rounded-xl p-2 border border-PowderBlueBorder dark:border-dark_border">
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
           return (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t.id)}
-              className={`group text-start rounded-2xl p-3.5 border transition-all ${
+              onClick={() => setTab(item.id)}
+              className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-lg font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 ${
                 active
-                  ? "bg-primary text-white border-primary shadow-lg shadow-primary/20 -translate-y-0.5"
-                  : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-primary/40"
+                  ? "bg-primary text-white shadow-md"
+                  : "text-SlateBlueText dark:text-darktext hover:bg-IcyBreeze dark:hover:bg-dark_input"
               }`}
             >
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center mb-2 ${
-                  active ? "bg-white/20 text-white" : "bg-primary/10 text-primary"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="text-sm font-bold leading-tight">{t.label}</div>
-              <div className={`text-[11px] mt-0.5 ${active ? "text-white/80" : "text-slate-400"}`}>
-                {t.desc}
-              </div>
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Editor Card */}
+      {/* Editor Panel */}
       <div
         dir={lang === "ar" ? "rtl" : "ltr"}
-        className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-6"
+        className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-5"
       >
         {tab === "hero" && (
-          <div className="space-y-5">
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Hero Section</h2>
-              <p className="text-xs text-slate-400">Main opening banner and interactive code character bubble.</p>
-            </div>
+          <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium text-slate-600 dark:text-slate-300">Hat Badge</span>
+                <span className="font-semibold text-MidnightNavyText dark:text-white">
+                  {t("cms.about.hat")}
+                </span>
                 <input
                   value={c.hero.hat}
                   onChange={(e) => updateCurrent((p) => ({ ...p, hero: { ...p.hero, hat: e.target.value } }))}
@@ -219,7 +194,9 @@ export default function AdminAboutPage() {
                 />
               </label>
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium text-slate-600 dark:text-slate-300">Speech Bubble</span>
+                <span className="font-semibold text-MidnightNavyText dark:text-white">
+                  {t("cms.about.bubble")}
+                </span>
                 <input
                   value={c.hero.bubble}
                   onChange={(e) => updateCurrent((p) => ({ ...p, hero: { ...p.hero, bubble: e.target.value } }))}
@@ -228,7 +205,9 @@ export default function AdminAboutPage() {
               </label>
             </div>
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-slate-600 dark:text-slate-300">Headline Lines (one per line)</span>
+              <span className="font-semibold text-MidnightNavyText dark:text-white">
+                {t("cms.about.lines")}
+              </span>
               <textarea
                 rows={3}
                 value={c.hero.lines.join("\n")}
@@ -239,7 +218,9 @@ export default function AdminAboutPage() {
               />
             </label>
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-slate-600 dark:text-slate-300">Subtitle</span>
+              <span className="font-semibold text-MidnightNavyText dark:text-white">
+                {t("cms.about.subtitleField")}
+              </span>
               <textarea
                 rows={2}
                 value={c.hero.subtitle}
@@ -249,7 +230,9 @@ export default function AdminAboutPage() {
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium text-slate-600 dark:text-slate-300">CTA Button Label</span>
+                <span className="font-semibold text-MidnightNavyText dark:text-white">
+                  {t("cms.about.ctaLabel")}
+                </span>
                 <input
                   value={c.hero.primaryCta.label}
                   onChange={(e) =>
@@ -262,7 +245,9 @@ export default function AdminAboutPage() {
                 />
               </label>
               <label className="space-y-1.5 text-sm">
-                <span className="font-medium text-slate-600 dark:text-slate-300">CTA Button Link</span>
+                <span className="font-semibold text-MidnightNavyText dark:text-white">
+                  {t("cms.about.ctaHref")}
+                </span>
                 <input
                   value={c.hero.primaryCta.href}
                   onChange={(e) =>
@@ -280,12 +265,10 @@ export default function AdminAboutPage() {
 
         {tab === "story" && (
           <div className="space-y-5">
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Story, Mission &amp; Vision</h2>
-              <p className="text-xs text-slate-400">Highlight key phrases in orange using the Highlight toggle.</p>
-            </div>
             <label className="block space-y-1.5 text-sm">
-              <span className="font-medium text-slate-600 dark:text-slate-300">Story Title</span>
+              <span className="font-semibold text-MidnightNavyText dark:text-white">
+                {t("cms.about.storyTitle")}
+              </span>
               <input
                 value={c.story.title}
                 onChange={(e) => updateCurrent((p) => ({ ...p, story: { ...p.story, title: e.target.value } }))}
@@ -294,7 +277,9 @@ export default function AdminAboutPage() {
             </label>
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Story Text Segments</span>
+                <span className="text-sm font-semibold text-MidnightNavyText dark:text-white">
+                  {t("cms.about.segments")}
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -303,9 +288,9 @@ export default function AdminAboutPage() {
                       story: { ...p.story, segments: [...p.story.segments, { text: "", mark: false }] },
                     }))
                   }
-                  className="inline-flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3 py-1.5 rounded-lg transition"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary text-white px-3 py-1.5 rounded-lg"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Segment
+                  <Plus className="w-3.5 h-3.5" /> {t("cms.about.addSegment")}
                 </button>
               </div>
               {c.story.segments.map((seg, i) => (
@@ -321,7 +306,7 @@ export default function AdminAboutPage() {
                     }
                     className={inputCls}
                   />
-                  <label className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium cursor-pointer">
+                  <label className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-PowderBlueBorder dark:border-dark_border px-3 py-2 text-xs font-semibold text-MidnightNavyText dark:text-white cursor-pointer">
                     <input
                       type="checkbox"
                       checked={!!seg.mark}
@@ -334,7 +319,7 @@ export default function AdminAboutPage() {
                       }
                       className="accent-primary"
                     />
-                    Highlight
+                    {t("cms.about.highlight")}
                   </label>
                   <button
                     type="button"
@@ -344,7 +329,7 @@ export default function AdminAboutPage() {
                         story: { ...p.story, segments: p.story.segments.filter((_, idx) => idx !== i) },
                       }))
                     }
-                    className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition"
+                    className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -352,14 +337,13 @@ export default function AdminAboutPage() {
               ))}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 space-y-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">Mission Card</span>
+              <div className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-4 space-y-2.5">
+                <span className="text-xs font-bold text-primary">{t("cms.about.mission")}</span>
                 <input
                   value={c.story.mission.title}
                   onChange={(e) =>
                     updateCurrent((p) => ({ ...p, story: { ...p.story, mission: { ...p.story.mission, title: e.target.value } } }))
                   }
-                  placeholder="Mission Title"
                   className={inputCls}
                 />
                 <textarea
@@ -368,18 +352,16 @@ export default function AdminAboutPage() {
                   onChange={(e) =>
                     updateCurrent((p) => ({ ...p, story: { ...p.story, mission: { ...p.story.mission, text: e.target.value } } }))
                   }
-                  placeholder="Mission Text"
                   className={inputCls}
                 />
               </div>
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 space-y-2.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-emerald-500">Vision Card</span>
+              <div className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-4 space-y-2.5">
+                <span className="text-xs font-bold text-ElectricAqua">{t("cms.about.vision")}</span>
                 <input
                   value={c.story.vision.title}
                   onChange={(e) =>
                     updateCurrent((p) => ({ ...p, story: { ...p.story, vision: { ...p.story.vision, title: e.target.value } } }))
                   }
-                  placeholder="Vision Title"
                   className={inputCls}
                 />
                 <textarea
@@ -388,7 +370,6 @@ export default function AdminAboutPage() {
                   onChange={(e) =>
                     updateCurrent((p) => ({ ...p, story: { ...p.story, vision: { ...p.story.vision, text: e.target.value } } }))
                   }
-                  placeholder="Vision Text"
                   className={inputCls}
                 />
               </div>
@@ -398,11 +379,12 @@ export default function AdminAboutPage() {
 
         {tab === "stats" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Stats Counters</h2>
-                <p className="text-xs text-slate-400">Numbers animated on the About page.</p>
-              </div>
+            <div className="flex items-center justify-between">
+              <input
+                value={c.stats.title}
+                onChange={(e) => updateCurrent((p) => ({ ...p, stats: { ...p.stats, title: e.target.value } }))}
+                className={`${inputCls} max-w-sm font-semibold`}
+              />
               <button
                 type="button"
                 onClick={() =>
@@ -411,20 +393,14 @@ export default function AdminAboutPage() {
                     stats: { ...p.stats, items: [...p.stats.items, { value: 0, suffix: "+", label: "" }] },
                   }))
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3 py-1.5 rounded-lg transition"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary text-white px-3.5 py-2 rounded-lg"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Stat
+                <Plus className="w-3.5 h-3.5" /> {t("cms.about.addStat")}
               </button>
             </div>
-            <input
-              value={c.stats.title}
-              onChange={(e) => updateCurrent((p) => ({ ...p, stats: { ...p.stats, title: e.target.value } }))}
-              placeholder="Section Title"
-              className={inputCls}
-            />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {c.stats.items.map((st, i) => (
-                <div key={i} className="flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-950/40">
+                <div key={i} className="flex items-center gap-2 rounded-xl border border-PowderBlueBorder dark:border-dark_border p-3">
                   <input
                     type="number"
                     value={st.value}
@@ -435,7 +411,7 @@ export default function AdminAboutPage() {
                         return { ...p, stats: { ...p.stats, items } };
                       })
                     }
-                    className="w-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm font-bold text-primary"
+                    className={`${inputCls} w-24 font-bold text-primary`}
                   />
                   <input
                     value={st.suffix}
@@ -446,8 +422,7 @@ export default function AdminAboutPage() {
                         return { ...p, stats: { ...p.stats, items } };
                       })
                     }
-                    placeholder="+"
-                    className="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm text-center"
+                    className={`${inputCls} w-16 text-center`}
                   />
                   <input
                     value={st.label}
@@ -458,8 +433,7 @@ export default function AdminAboutPage() {
                         return { ...p, stats: { ...p.stats, items } };
                       })
                     }
-                    placeholder="Label"
-                    className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+                    className={inputCls}
                   />
                   <button
                     type="button"
@@ -469,7 +443,7 @@ export default function AdminAboutPage() {
                         stats: { ...p.stats, items: p.stats.items.filter((_, idx) => idx !== i) },
                       }))
                     }
-                    className="p-2 text-slate-400 hover:text-red-500"
+                    className="p-2 text-red-500"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -481,11 +455,12 @@ export default function AdminAboutPage() {
 
         {tab === "principles" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Teaching Principles</h2>
-                <p className="text-xs text-slate-400">Core pillars shown in the principles grid.</p>
-              </div>
+            <div className="flex items-center justify-between">
+              <input
+                value={c.principles.title}
+                onChange={(e) => updateCurrent((p) => ({ ...p, principles: { ...p.principles, title: e.target.value } }))}
+                className={`${inputCls} max-w-sm font-semibold`}
+              />
               <button
                 type="button"
                 onClick={() =>
@@ -494,18 +469,13 @@ export default function AdminAboutPage() {
                     principles: { ...p.principles, items: [...p.principles.items, { title: "", text: "" }] },
                   }))
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3 py-1.5 rounded-lg transition"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary text-white px-3.5 py-2 rounded-lg"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Principle
+                <Plus className="w-3.5 h-3.5" /> {t("cms.about.addPrinciple")}
               </button>
             </div>
-            <input
-              value={c.principles.title}
-              onChange={(e) => updateCurrent((p) => ({ ...p, principles: { ...p.principles, title: e.target.value } }))}
-              className={inputCls}
-            />
             {c.principles.items.map((item, i) => (
-              <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-center rounded-2xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-950/40">
+              <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_2fr_auto] gap-3 items-center rounded-xl border border-PowderBlueBorder dark:border-dark_border p-3">
                 <input
                   value={item.title}
                   onChange={(e) =>
@@ -515,7 +485,6 @@ export default function AdminAboutPage() {
                       return { ...p, principles: { ...p.principles, items } };
                     })
                   }
-                  placeholder="Title"
                   className={inputCls}
                 />
                 <input
@@ -527,7 +496,6 @@ export default function AdminAboutPage() {
                       return { ...p, principles: { ...p.principles, items } };
                     })
                   }
-                  placeholder="Description"
                   className={inputCls}
                 />
                 <button
@@ -538,7 +506,7 @@ export default function AdminAboutPage() {
                       principles: { ...p.principles, items: p.principles.items.filter((_, idx) => idx !== i) },
                     }))
                   }
-                  className="p-2 text-slate-400 hover:text-red-500 justify-self-end"
+                  className="p-2 text-red-500"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -549,11 +517,12 @@ export default function AdminAboutPage() {
 
         {tab === "journey" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Journey Timeline</h2>
-                <p className="text-xs text-slate-400">Academy milestones over the years.</p>
-              </div>
+            <div className="flex items-center justify-between">
+              <input
+                value={c.journey.title}
+                onChange={(e) => updateCurrent((p) => ({ ...p, journey: { ...p.journey, title: e.target.value } }))}
+                className={`${inputCls} max-w-sm font-semibold`}
+              />
               <button
                 type="button"
                 onClick={() =>
@@ -562,18 +531,13 @@ export default function AdminAboutPage() {
                     journey: { ...p.journey, items: [...p.journey.items, { year: "", title: "", text: "" }] },
                   }))
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3 py-1.5 rounded-lg transition"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary text-white px-3.5 py-2 rounded-lg"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Milestone
+                <Plus className="w-3.5 h-3.5" /> {t("cms.about.addMilestone")}
               </button>
             </div>
-            <input
-              value={c.journey.title}
-              onChange={(e) => updateCurrent((p) => ({ ...p, journey: { ...p.journey, title: e.target.value } }))}
-              className={inputCls}
-            />
             {c.journey.items.map((item, i) => (
-              <div key={i} className="grid grid-cols-1 md:grid-cols-[120px_1fr_2fr_auto] gap-3 items-center rounded-2xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/50 dark:bg-slate-950/40">
+              <div key={i} className="grid grid-cols-1 md:grid-cols-[110px_1fr_2fr_auto] gap-3 items-center rounded-xl border border-PowderBlueBorder dark:border-dark_border p-3">
                 <input
                   value={item.year}
                   onChange={(e) =>
@@ -583,7 +547,6 @@ export default function AdminAboutPage() {
                       return { ...p, journey: { ...p.journey, items } };
                     })
                   }
-                  placeholder="2024"
                   className={inputCls}
                 />
                 <input
@@ -595,7 +558,6 @@ export default function AdminAboutPage() {
                       return { ...p, journey: { ...p.journey, items } };
                     })
                   }
-                  placeholder="Title"
                   className={inputCls}
                 />
                 <input
@@ -607,7 +569,6 @@ export default function AdminAboutPage() {
                       return { ...p, journey: { ...p.journey, items } };
                     })
                   }
-                  placeholder="Description"
                   className={inputCls}
                 />
                 <button
@@ -618,7 +579,7 @@ export default function AdminAboutPage() {
                       journey: { ...p.journey, items: p.journey.items.filter((_, idx) => idx !== i) },
                     }))
                   }
-                  className="p-2 text-slate-400 hover:text-red-500 justify-self-end"
+                  className="p-2 text-red-500"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -628,37 +589,31 @@ export default function AdminAboutPage() {
         )}
 
         {tab === "cta" && (
-          <div className="space-y-4">
-            <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Bottom Call to Action</h2>
-              <p className="text-xs text-slate-400">Closing conversion banner on the About page.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input
-                value={c.cta.hat}
-                onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, hat: e.target.value } }))}
-                placeholder="Hat"
-                className={inputCls}
-              />
-              <input
-                value={c.cta.title}
-                onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, title: e.target.value } }))}
-                placeholder="Title"
-                className={inputCls}
-              />
-              <input
-                value={c.cta.text}
-                onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, text: e.target.value } }))}
-                placeholder="Text"
-                className={inputCls}
-              />
-              <input
-                value={c.cta.href}
-                onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, href: e.target.value } }))}
-                placeholder="Link (/contact)"
-                className={inputCls}
-              />
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              value={c.cta.hat}
+              onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, hat: e.target.value } }))}
+              placeholder={t("cms.about.hat")}
+              className={inputCls}
+            />
+            <input
+              value={c.cta.title}
+              onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, title: e.target.value } }))}
+              placeholder={t("cms.about.ctaLabel")}
+              className={inputCls}
+            />
+            <input
+              value={c.cta.text}
+              onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, text: e.target.value } }))}
+              placeholder={t("cms.about.subtitleField")}
+              className={inputCls}
+            />
+            <input
+              value={c.cta.href}
+              onChange={(e) => updateCurrent((p) => ({ ...p, cta: { ...p.cta, href: e.target.value } }))}
+              placeholder={t("cms.about.ctaHref")}
+              className={inputCls}
+            />
           </div>
         )}
       </div>

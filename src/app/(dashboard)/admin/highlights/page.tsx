@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import {
   Plus,
   Trash2,
@@ -8,11 +9,10 @@ import {
   Video,
   BarChart3,
   ExternalLink,
-  CheckCircle2,
-  Loader2,
   Play,
 } from "lucide-react";
 import CloudinaryImageField from "@/components/Admin/CloudinaryImageField";
+import { useI18n } from "@/i18n/I18nProvider";
 
 interface StatRow {
   number: string;
@@ -27,10 +27,10 @@ interface StoryRow {
   thumb: string;
 }
 
-function getPlatformBadge(url: string) {
-  if (url.includes("facebook.com")) return { code: "FB", cls: "bg-blue-500/15 text-blue-400 border-blue-500/30" };
-  if (url.includes("instagram.com")) return { code: "IG", cls: "bg-pink-500/15 text-pink-400 border-pink-500/30" };
-  return { code: "YT", cls: "bg-red-500/15 text-red-400 border-red-500/30" };
+function getPlatformCode(url: string) {
+  if (url.includes("facebook.com")) return "FB";
+  if (url.includes("instagram.com")) return "IG";
+  return "YT";
 }
 
 function getYouTubeThumb(url: string): string | null {
@@ -39,9 +39,9 @@ function getYouTubeThumb(url: string): string | null {
 }
 
 export default function AdminHighlightsPage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState("");
   const [stats, setStats] = useState<StatRow[]>([]);
   const [stories, setStories] = useState<StoryRow[]>([]);
 
@@ -60,7 +60,6 @@ export default function AdminHighlightsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setToast("");
     try {
       const res = await fetch("/api/highlights", {
         method: "PUT",
@@ -68,7 +67,13 @@ export default function AdminHighlightsPage() {
         body: JSON.stringify({ stats, stories }),
       });
       const json = await res.json();
-      setToast(json.success ? "Highlights saved and synced with homepage!" : json.message || "Error");
+      if (json.success) {
+        toast.success(t("cms.common.savedSuccess"));
+      } else {
+        toast.error(json.message || t("cms.common.saveError"));
+      }
+    } catch {
+      toast.error(t("cms.common.saveError"));
     } finally {
       setSaving(false);
     }
@@ -76,80 +81,64 @@ export default function AdminHighlightsPage() {
 
   if (loading) {
     return (
-      <div className="p-10 flex items-center justify-center gap-3 text-slate-400">
-        <Loader2 className="w-5 h-5 animate-spin text-primary" />
-        <span>Loading Highlights studio...</span>
+      <div className="flex justify-center items-center p-12">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
       </div>
     );
   }
 
   const inputCls =
-    "w-full rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-950/60 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition";
+    "w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-3 py-2 text-sm text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none transition";
 
   return (
-    <form onSubmit={handleSave} className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#061822] via-[#0c2635] to-[#121826] border border-white/10 p-6 sm:p-8 text-white shadow-xl">
-        <div className="pointer-events-none absolute -top-20 -right-16 h-60 w-60 rounded-full bg-primary/20 blur-3xl" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 border border-primary/30 px-3 py-1 text-xs font-semibold text-primary">
-              <Video className="w-3.5 h-3.5" /> Homepage Spotlight
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Highlights Manager
+    <form onSubmit={handleSave} className="space-y-6">
+      {/* Native Dashboard Header */}
+      <div className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white flex items-center gap-3">
+              <Video className="w-7 h-7 text-primary" />
+              {t("cms.highlights.title")}
             </h1>
-            <p className="text-sm text-slate-300">
-              Control &quot;Code School in Action&quot; counters and vertical video stories (YouTube Shorts, FB &amp; IG Reels).
+            <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
+              {t("cms.highlights.subtitle")}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-2.5 text-xs font-semibold text-white transition"
+              className="bg-ElectricAqua hover:bg-ElectricAqua/90 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-all shadow-sm flex items-center gap-2"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>View Homepage</span>
+              <ExternalLink className="w-4 h-4" />
+              {t("cms.common.viewPage")}
             </a>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-amber-500 hover:brightness-110 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/25 transition disabled:opacity-50"
+              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{saving ? "Saving..." : "Save Changes"}</span>
+              <Save className="w-4 h-4" />
+              {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
             </button>
           </div>
         </div>
       </div>
 
-      {toast && (
-        <div className="flex items-center gap-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 dark:text-emerald-400 px-4 py-3 text-sm">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{toast}</span>
-        </div>
-      )}
-
-      {/* Stats Grid */}
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-bold text-lg text-slate-900 dark:text-white">Highlight Counters</h2>
-              <p className="text-xs text-slate-400">Displayed in the 2x2 grid next to the video stage.</p>
-            </div>
-          </div>
+      {/* Counters */}
+      <section className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-4">
+        <div className="flex items-center justify-between border-b border-PowderBlueBorder dark:border-dark_border pb-3">
+          <h2 className="text-lg font-bold text-MidnightNavyText dark:text-white flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-primary" />
+            {t("cms.highlights.countersTitle")}
+          </h2>
           <button
             type="button"
             onClick={() => setStats([...stats, { number: "", label_ar: "", label_en: "" }])}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3.5 py-2 rounded-xl transition"
+            className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Counter
+            <Plus className="w-3.5 h-3.5" /> {t("cms.highlights.addCounter")}
           </button>
         </div>
 
@@ -157,7 +146,7 @@ export default function AdminHighlightsPage() {
           {stats.map((st, idx) => (
             <div
               key={idx}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 space-y-3"
+              className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-4 space-y-3 bg-IcyBreeze/50 dark:bg-dark_input/40"
             >
               <div className="flex items-center justify-between gap-2">
                 <input
@@ -168,12 +157,12 @@ export default function AdminHighlightsPage() {
                     setStats(copy);
                   }}
                   placeholder="2500+"
-                  className="w-36 rounded-xl border border-primary/40 bg-white dark:bg-slate-900 px-3 py-2 text-lg font-extrabold text-primary focus:outline-none"
+                  className="w-36 rounded-lg border border-primary/40 bg-white dark:bg-darkmode px-3 py-2 text-lg font-bold text-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setStats(stats.filter((_, i) => i !== idx))}
-                  className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition"
+                  className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -187,7 +176,7 @@ export default function AdminHighlightsPage() {
                     setStats(copy);
                   }}
                   dir="rtl"
-                  placeholder="النص بالعربية"
+                  placeholder={t("cms.highlights.arLabel")}
                   className={inputCls}
                 />
                 <input
@@ -197,7 +186,7 @@ export default function AdminHighlightsPage() {
                     copy[idx].label_en = e.target.value;
                     setStats(copy);
                   }}
-                  placeholder="English Label"
+                  placeholder={t("cms.highlights.enLabel")}
                   className={inputCls}
                 />
               </div>
@@ -207,52 +196,43 @@ export default function AdminHighlightsPage() {
       </section>
 
       {/* Video Stories */}
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Video className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="font-bold text-lg text-slate-900 dark:text-white">Video Stories</h2>
-              <p className="text-xs text-slate-400">Upload custom thumbnails via Cloudinary or use automatic YouTube posters.</p>
-            </div>
-          </div>
+      <section className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-4">
+        <div className="flex items-center justify-between border-b border-PowderBlueBorder dark:border-dark_border pb-3">
+          <h2 className="text-lg font-bold text-MidnightNavyText dark:text-white flex items-center gap-2">
+            <Video className="w-5 h-5 text-primary" />
+            {t("cms.highlights.storiesTitle")}
+          </h2>
           <button
             type="button"
             onClick={() =>
               setStories([...stories, { title_ar: "", title_en: "", url: "", thumb: "" }])
             }
-            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 px-3.5 py-2 rounded-xl transition"
+            className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5"
           >
-            <Plus className="w-3.5 h-3.5" /> Add Story
+            <Plus className="w-3.5 h-3.5" /> {t("cms.highlights.addStory")}
           </button>
         </div>
 
         <div className="space-y-4">
           {stories.map((story, idx) => {
-            const badge = getPlatformBadge(story.url);
+            const code = getPlatformCode(story.url);
             const preview = story.thumb || getYouTubeThumb(story.url);
             return (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-4 flex flex-col lg:flex-row gap-4 items-start"
+                className="rounded-xl border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze/50 dark:bg-dark_input/40 p-4 flex flex-col lg:flex-row gap-4 items-start"
               >
-                {/* Preview Thumbnail */}
-                <div className="w-full lg:w-28 h-36 rounded-xl overflow-hidden bg-slate-900 border border-slate-700/60 shrink-0 relative flex items-center justify-center">
+                <div className="w-full lg:w-24 h-32 rounded-lg overflow-hidden bg-MidnightNavyText border border-PowderBlueBorder dark:border-dark_border shrink-0 relative flex items-center justify-center">
                   {preview ? (
                     <img src={preview} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <Play className="w-6 h-6 text-slate-500" />
+                    <Play className="w-6 h-6 text-white/50" />
                   )}
-                  <span
-                    className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-md border ${badge.cls}`}
-                  >
-                    {badge.code}
+                  <span className="absolute top-1.5 left-1.5 text-[10px] font-bold px-2 py-0.5 rounded bg-primary text-white">
+                    {code}
                   </span>
                 </div>
 
-                {/* Fields */}
                 <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
                   <input
                     value={story.title_ar}
@@ -262,7 +242,7 @@ export default function AdminHighlightsPage() {
                       setStories(copy);
                     }}
                     dir="rtl"
-                    placeholder="العنوان بالعربية"
+                    placeholder={t("cms.highlights.arTitle")}
                     className={inputCls}
                   />
                   <input
@@ -272,7 +252,7 @@ export default function AdminHighlightsPage() {
                       copy[idx].title_en = e.target.value;
                       setStories(copy);
                     }}
-                    placeholder="English Title"
+                    placeholder={t("cms.highlights.enTitle")}
                     className={inputCls}
                   />
                   <input
@@ -282,7 +262,7 @@ export default function AdminHighlightsPage() {
                       copy[idx].url = e.target.value;
                       setStories(copy);
                     }}
-                    placeholder="Video URL (YouTube Shorts / FB Reel / IG Reel)"
+                    placeholder={t("cms.highlights.videoUrl")}
                     className={inputCls}
                   />
                   <CloudinaryImageField
@@ -293,14 +273,14 @@ export default function AdminHighlightsPage() {
                       setStories(copy);
                     }}
                     folder="highlights"
-                    placeholder="Custom Thumbnail URL"
+                    placeholder={t("cms.highlights.thumbUrl")}
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setStories(stories.filter((_, i) => i !== idx))}
-                  className="p-2 rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition self-end lg:self-center"
+                  className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg self-end lg:self-center"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
