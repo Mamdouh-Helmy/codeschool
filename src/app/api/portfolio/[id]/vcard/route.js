@@ -41,7 +41,20 @@ export async function GET(req, context) {
     const phone = (portfolio.contactInfo?.phone || "").trim();
     const title = (portfolio.ownerRole || "").trim();
 
-    const origin = new URL(req.url).origin;
+    const envSiteUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      process.env.NEXTAUTH_URL ||
+      process.env.SITE_URL ||
+      "";
+    const forwardedHost =
+      req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const forwardedProto = req.headers.get("x-forwarded-proto") || "https";
+    const origin = (
+      envSiteUrl ||
+      (forwardedHost ? `${forwardedProto}://${forwardedHost}` : "") ||
+      new URL(req.url).origin
+    ).replace(/\/+$/, "");
+
     const slug = portfolio.username || portfolio._id.toString();
     const portfolioUrl = `${origin}/portfolio/${slug}`;
 

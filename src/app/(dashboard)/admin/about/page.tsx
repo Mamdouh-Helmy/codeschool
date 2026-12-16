@@ -91,16 +91,20 @@ export default function AdminAboutPage() {
   return (
     <div className="space-y-6">
       {/* Native Dashboard Header Card */}
-      <div className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
+      <div className="bg-white dark:bg-darkmode rounded-2xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white flex items-center gap-3">
-              <Info className="w-7 h-7 text-primary" />
-              {t("cms.about.title")}
-            </h1>
-            <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
-              {t("cms.about.subtitle")}
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <Info className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white">
+                {t("cms.about.title")}
+              </h1>
+              <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
+                {t("cms.about.subtitle")}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -108,17 +112,17 @@ export default function AdminAboutPage() {
               href="/about"
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-ElectricAqua hover:bg-ElectricAqua/90 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-all shadow-sm flex items-center gap-2"
+              className="bg-IcyBreeze dark:bg-dark_input hover:border-primary text-MidnightNavyText dark:text-white border border-PowderBlueBorder dark:border-dark_border px-4 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2"
             >
-              <ExternalLink className="w-4 h-4" />
+              <ExternalLink className="w-4 h-4 text-primary" />
               {t("cms.common.viewPage")}
             </a>
 
-            <div className="flex items-center gap-1 bg-IcyBreeze dark:bg-dark_input p-1 rounded-lg border border-PowderBlueBorder dark:border-dark_border">
+            <div className="flex items-center gap-1 bg-IcyBreeze dark:bg-dark_input p-1 rounded-xl border border-PowderBlueBorder dark:border-dark_border">
               <button
                 type="button"
                 onClick={() => setLang("ar")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                   lang === "ar"
                     ? "bg-primary text-white shadow-sm"
                     : "text-SlateBlueText dark:text-darktext"
@@ -129,7 +133,7 @@ export default function AdminAboutPage() {
               <button
                 type="button"
                 onClick={() => setLang("en")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                   lang === "en"
                     ? "bg-primary text-white shadow-sm"
                     : "text-SlateBlueText dark:text-darktext"
@@ -143,11 +147,31 @@ export default function AdminAboutPage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
+              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
             </button>
+          </div>
+        </div>
+
+        {/* Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-PowderBlueBorder dark:border-dark_border">
+          <div className="rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs text-SlateBlueText dark:text-darktext">{t("cms.about.tabs.stats")}</span>
+            <strong className="text-lg font-extrabold text-primary tabular-nums">{c.stats.items.length}</strong>
+          </div>
+          <div className="rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs text-SlateBlueText dark:text-darktext">{t("cms.about.tabs.principles")}</span>
+            <strong className="text-lg font-extrabold text-MidnightNavyText dark:text-white tabular-nums">{c.principles.items.length}</strong>
+          </div>
+          <div className="rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs text-SlateBlueText dark:text-darktext">{t("cms.about.tabs.journey")}</span>
+            <strong className="text-lg font-extrabold text-MidnightNavyText dark:text-white tabular-nums">{c.journey.items.length}</strong>
+          </div>
+          <div className="rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 px-4 py-3 flex items-center justify-between">
+            <span className="text-xs text-SlateBlueText dark:text-darktext">{t("cms.about.segments")}</span>
+            <strong className="text-lg font-extrabold text-ElectricAqua tabular-nums">{c.story.segments.length}</strong>
           </div>
         </div>
       </div>

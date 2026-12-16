@@ -44,13 +44,19 @@ export async function GET(req) {
     await connectDB();
 
     // =============================================
-    // ✅ 1. جلب بيانات الطلاب مع الـ credit system
+    // ✅ 1 & 2. جلب بيانات الطلاب والمجموعات بالتوازي لتسريع الأداء
     // =============================================
-    const students = await Student.find({ isDeleted: false })
-      .select(
-        "enrollmentNumber personalInfo guardianInfo enrollmentInfo academicInfo communicationPreferences creditSystem metadata"
-      )
-      .lean();
+    const [students, groups] = await Promise.all([
+      Student.find({ isDeleted: false })
+        .select(
+          "enrollmentNumber personalInfo guardianInfo enrollmentInfo academicInfo communicationPreferences creditSystem metadata"
+        )
+        .lean(),
+      Group.find({ isDeleted: false })
+        .select("name code courseId courseSnapshot instructors students status schedule totalSessionsCount")
+        .populate("instructors.userId", "name email gender image profile")
+        .lean(),
+    ]);
 
     const formattedStudents = students.map((s) => {
       const pkg = s.creditSystem?.currentPackage || null;
@@ -124,13 +130,7 @@ export async function GET(req) {
       };
     });
 
-    // =============================================
-    // ✅ 2. جلب بيانات المجموعات مع المدرسين والـ countTime
-    // =============================================
-    const groups = await Group.find({ isDeleted: false })
-      .select("name code courseId courseSnapshot instructors students status schedule totalSessionsCount")
-      .populate("instructors.userId", "name email gender image profile")
-      .lean();
+    // ── حذف الاستعلام المتكرر السابق للمجموعات؛ تم جلبه أعلاه بـ Promise.all ──
 
     // =============================================
     // ✅ 3. جلب السيشنات المكتملة لكل مجموعة
@@ -268,32 +268,30 @@ export async function GET(req) {
     );
 
     // =============================================
-    // ✅ 5. إحصائيات عامة
+    // ✅ 5. إحصائيات عامة (تصحيح s.credit.status بدل creditLevel غير الموجود)
     // =============================================
     const totalStudents = formattedStudents.length;
     const activeStudents = formattedStudents.filter(
-      (s) => s.credit.creditLevel === "active"
+      (s) => s.credit.status === "active"
     ).length;
     const lowBalanceStudents = formattedStudents.filter(
-      (s) => s.credit.creditLevel === "low"
+      (s) => s.credit.status === "low"
     ).length;
     const expiredStudents = formattedStudents.filter(
-      (s) => s.credit.creditLevel === "expired"
+      (s) => s.credit.status === "expired"
     ).length;
     const frozenStudents = formattedStudents.filter(
-      (s) => s.credit.creditLevel === "frozen"
+      (s) => s.credit.status === "frozen"
     ).length;
     const noPackageStudents = formattedStudents.filter(
-      (s) => s.credit.creditLevel === "no_package"
+      (s) => s.credit.status === "no_package"
     ).length;
-    const totalRemainingHours = formattedStudents.reduce(
-      (s, st) => s + st.credit.remainingHours,
-      0
-    );
-    const totalUsedHours = formattedStudents.reduce(
-      (s, st) => s + st.credit.usedHours,
-      0
-    );
+    const totalRemainingHours = Math.round(
+      formattedStudents.reduce((s, st) => s + st.credit.remainingHours, 0) * 100
+    ) / 100;
+    const totalUsedHours = Math.round(
+      formattedStudents.reduce((s, st) => s + st.credit.usedHours, 0) * 100
+    ) / 100;
 
     const totalInstructors = formattedInstructors.length;
     // 🆕 من الدقايق الخام بدل جمع decimal hours مباشرة (أدق)
@@ -334,9 +332,7 @@ export async function GET(req) {
       credit: {
         totalWithPackage: formattedStudents.filter((s) => s.credit.hasPackage)
           .length,
-        active: formattedStudents.filter(
-          (s) => s.credit.creditLevel === "active"
-        ).length,
+        active: activeStudents,
         low: lowBalanceStudents,
         expired: expiredStudents,
         frozen: frozenStudents,
@@ -369,6 +365,73 @@ export async function GET(req) {
       },
     };
 
+    // =============================================
+    // ✅ 6. بناء بيانات الرسوم البيانية (Charts) من الداتا الحقيقية
+    // =============================================
+    const now = new Date();
+    const monthsMap = new Map();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("ar-EG", { month: "short" });
+      monthsMap.set(key, { key, month: label, sessions: 0, minutes: 0, hours: 0 });
+    }
+
+    let presentCount = 0;
+    let absentCount = 0;
+    let excusedCount = 0;
+
+    completedSessions.forEach((sess) => {
+      if (sess.scheduledDate) {
+        const d = new Date(sess.scheduledDate);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const bucket = monthsMap.get(key);
+        if (bucket) {
+          bucket.sessions += 1;
+          bucket.minutes += getSessionDurationMinutes(sess);
+        }
+      }
+      if (Array.isArray(sess.attendance)) {
+        sess.attendance.forEach((att) => {
+          if (att.status === "present") presentCount += 1;
+          else if (att.status === "absent") absentCount += 1;
+          else if (att.status) excusedCount += 1;
+        });
+      }
+    });
+
+    const monthlyActivity = Array.from(monthsMap.values()).map((m) => ({
+      month: m.month,
+      sessions: m.sessions,
+      hours: minutesToHoursDecimal(m.minutes),
+    }));
+
+    const charts = {
+      monthlyActivity,
+      creditDistribution: [
+        { key: "active", name: "نشط", value: activeStudents, color: "#10b981" },
+        { key: "low", name: "رصيد منخفض", value: lowBalanceStudents, color: "#f59e0b" },
+        { key: "expired", name: "منتهي", value: expiredStudents, color: "#ef4444" },
+        { key: "frozen", name: "مجمد", value: frozenStudents, color: "#0ea5e9" },
+        { key: "no_package", name: "بدون باقة", value: noPackageStudents, color: "#64748b" },
+      ].filter((item) => item.value > 0),
+      topInstructors: formattedInstructors.slice(0, 6).map((inst) => ({
+        name: inst.name.split(" ").slice(0, 2).join(" "),
+        hours: inst.totalHours,
+        sessions: inst.totalSessions,
+      })),
+      attendanceBreakdown: [
+        { name: "حاضر", value: presentCount, color: "#10b981" },
+        { name: "غائب", value: absentCount, color: "#ef4444" },
+        { name: "أخرى / معذور", value: excusedCount, color: "#0ea5e9" },
+      ].filter((a) => a.value > 0),
+      groupBreakdown: [
+        { name: "نشطة", value: stats.groups.active, color: "#10b981" },
+        { name: "مكتملة", value: stats.groups.completed, color: "#0ea5e9" },
+        { name: "مسودة", value: stats.groups.draft, color: "#94a3b8" },
+      ].filter((g) => g.value > 0),
+    };
+
     return NextResponse.json(
       {
         success: true,
@@ -376,6 +439,7 @@ export async function GET(req) {
           instructors: formattedInstructors,
           students: formattedStudents,
           stats,
+          charts,
         },
       },
       { status: 200 }

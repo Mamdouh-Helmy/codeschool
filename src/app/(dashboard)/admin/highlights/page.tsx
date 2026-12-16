@@ -93,31 +93,35 @@ export default function AdminHighlightsPage() {
   return (
     <form onSubmit={handleSave} className="space-y-6">
       {/* Native Dashboard Header */}
-      <div className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
+      <div className="bg-white dark:bg-darkmode rounded-2xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white flex items-center gap-3">
-              <Video className="w-7 h-7 text-primary" />
-              {t("cms.highlights.title")}
-            </h1>
-            <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
-              {t("cms.highlights.subtitle")}
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <Video className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white">
+                {t("cms.highlights.title")}
+              </h1>
+              <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
+                {t("cms.highlights.subtitle")}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-ElectricAqua hover:bg-ElectricAqua/90 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition-all shadow-sm flex items-center gap-2"
+              className="bg-IcyBreeze dark:bg-dark_input hover:border-primary text-MidnightNavyText dark:text-white border border-PowderBlueBorder dark:border-dark_border px-4 py-2.5 rounded-xl font-semibold text-sm transition-all flex items-center gap-2"
             >
-              <ExternalLink className="w-4 h-4" />
+              <ExternalLink className="w-4 h-4 text-primary" />
               {t("cms.common.viewPage")}
             </a>
             <button
               type="submit"
               disabled={saving}
-              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
+              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
@@ -126,8 +130,8 @@ export default function AdminHighlightsPage() {
         </div>
       </div>
 
-      {/* Counters */}
-      <section className="bg-white dark:bg-darkmode rounded-xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-4">
+      {/* Live 2x2 Counters Preview + Editor */}
+      <section className="bg-white dark:bg-darkmode rounded-2xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border space-y-5">
         <div className="flex items-center justify-between border-b border-PowderBlueBorder dark:border-dark_border pb-3">
           <h2 className="text-lg font-bold text-MidnightNavyText dark:text-white flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-primary" />
@@ -136,13 +140,30 @@ export default function AdminHighlightsPage() {
           <button
             type="button"
             onClick={() => setStats([...stats, { number: "", label_ar: "", label_en: "" }])}
-            className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg font-semibold text-xs flex items-center gap-1.5"
+            className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" /> {t("cms.highlights.addCounter")}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Live Frontend 2x2 Preview */}
+          <div className="xl:col-span-4 rounded-2xl bg-IcyBreeze/70 dark:bg-darklight border border-PowderBlueBorder dark:border-dark_border p-4">
+            <div className="grid grid-cols-2 divide-x divide-y divide-PowderBlueBorder dark:divide-dark_border" dir="ltr">
+              {stats.slice(0, 4).map((st, i) => (
+                <div key={i} className="p-3 text-center">
+                  <div className="text-2xl font-extrabold text-primary tabular-nums">
+                    {st.number || "0+"}
+                  </div>
+                  <div className="text-[11px] text-SlateBlueText dark:text-darktext mt-1 truncate">
+                    {st.label_ar || st.label_en || "—"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
           {stats.map((st, idx) => (
             <div
               key={idx}
@@ -192,6 +213,7 @@ export default function AdminHighlightsPage() {
               </div>
             </div>
           ))}
+          </div>
         </div>
       </section>
 

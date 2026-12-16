@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import StudentHistoryModal from "./StudentHistoryModal";
 import InstructorHistoryModal from "./InstructorHistoryModal";
+import OverviewCharts from "./OverviewCharts";
 import {
   formatHM,
   formatDate,
@@ -618,6 +619,40 @@ export default function OverviewDashboard() {
           </button>
         </div>
       </div>
+
+      {/* ═══ Top Executive KPI Strip ═══ */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <StatTile
+          label="الطلاب النشطون (باقات)"
+          value={stats.credit.active}
+          sub={`من أصل ${stats.students.total} طالب`}
+          icon={Zap}
+          tone="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"
+        />
+        <StatTile
+          label="إجمالي ساعات التدريس"
+          value={formatHM(stats.instructors.totalMinutes)}
+          sub={`${stats.instructors.total} مدرس`}
+          icon={Clock}
+        />
+        <StatTile
+          label="الساعات المتبقية للطلاب"
+          value={stats.credit.totalRemainingHours}
+          sub={`مستخدم: ${stats.credit.totalUsedHours} ساعة`}
+          icon={TrendingUp}
+          tone="bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"
+        />
+        <StatTile
+          label="تنبيهات الأرصدة"
+          value={stats.credit.low + stats.credit.expired}
+          sub={`${stats.credit.low} منخفض · ${stats.credit.expired} منتهي`}
+          icon={AlertCircle}
+          tone="bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300"
+        />
+      </div>
+
+      {/* ═══ Interactive Analytics Charts ═══ */}
+      <OverviewCharts charts={data.charts} stats={stats} />
 
       {/* ═══ Main tabs ═══ */}
       <Segmented
