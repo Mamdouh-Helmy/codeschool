@@ -1,6 +1,6 @@
 "use client";
 // components/Admin/OverviewShared.jsx
-// ✅ أدوات مشتركة لصفحة النظرة العامة ومودالات السجل
+// ✅ أدوات مشتركة لصفحة النظرة العامة ومودالات السجل (تصميم CodeSchool Bento)
 
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -48,26 +48,40 @@ export const PACKAGE_LABELS = {
 // لون رصيد الساعات: خلص / ٥ ساعات أو أقل / كويس
 export function balanceTone(remaining) {
   if (remaining <= 0)
-    return { bar: "bg-rose-500", text: "text-rose-600 dark:text-rose-400" };
+    return {
+      bar: "bg-gradient-to-l from-rose-500 to-[#ff6437]",
+      text: "text-rose-600 dark:text-rose-400",
+    };
   if (remaining <= 5)
-    return { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400" };
-  return { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" };
+    return {
+      bar: "bg-gradient-to-l from-[#feaf00] to-[#ff6700]",
+      text: "text-amber-600 dark:text-[#feaf00]",
+    };
+  return {
+    bar: "bg-gradient-to-l from-emerald-500 to-teal-500",
+    text: "text-emerald-600 dark:text-emerald-400",
+  };
 }
 
 // ─── Small UI pieces ──────────────────────────────────────────────────────────
 const AVATAR_TONES = [
-  "bg-primary/10 text-primary",
-  "bg-secondary/10 text-secondary dark:bg-cyan-400/10 dark:text-cyan-300",
-  "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
-  "bg-violet-100 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300",
-  "bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300",
+  "bg-gradient-to-br from-[#ff6700]/15 to-[#feaf00]/15 text-[#ff6700] ring-1 ring-[#ff6700]/25",
+  "bg-gradient-to-br from-[#004d59]/15 to-teal-500/15 text-[#004d59] dark:text-teal-300 ring-1 ring-[#004d59]/25 dark:ring-teal-400/25",
+  "bg-gradient-to-br from-[#feaf00]/15 to-amber-500/15 text-amber-700 dark:text-[#feaf00] ring-1 ring-[#feaf00]/25",
+  "bg-gradient-to-br from-[#ff6437]/15 to-rose-500/15 text-[#ff6437] dark:text-rose-300 ring-1 ring-[#ff6437]/25",
+  "bg-gradient-to-br from-emerald-500/15 to-teal-500/15 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/25",
 ];
 
 export function Avatar({ name, idx = 0, size = "md" }) {
-  const sz = size === "lg" ? "h-12 w-12 text-base" : "h-10 w-10 text-sm";
+  const sz =
+    size === "lg"
+      ? "h-12 w-12 text-base rounded-2xl"
+      : size === "sm"
+      ? "h-8 w-8 text-xs rounded-xl"
+      : "h-10 w-10 text-sm rounded-xl";
   return (
     <span
-      className={`flex flex-shrink-0 items-center justify-center rounded-xl font-bold ${sz} ${AVATAR_TONES[idx % AVATAR_TONES.length]}`}
+      className={`flex flex-shrink-0 items-center justify-center font-extrabold ${sz} ${AVATAR_TONES[idx % AVATAR_TONES.length]}`}
     >
       {getInitials(name) || "؟"}
     </span>
@@ -82,7 +96,7 @@ export function ProgressBar({ pct, tone = "bg-primary", className = "" }) {
       aria-valuenow={Math.round(v)}
       aria-valuemin={0}
       aria-valuemax={100}
-      className={`h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-dark_input ${className}`}
+      className={`h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-dark_input ${className}`}
     >
       <div
         className={`h-full rounded-full transition-all duration-500 ${tone}`}
@@ -97,32 +111,58 @@ export function StatTile({
   value,
   sub,
   icon: Icon,
-  tone = "bg-primary/10 text-primary",
-  valueCls = "text-slate-900 dark:text-white",
+  tone = "bg-[#ff6700]/10 text-[#ff6700] ring-1 ring-[#ff6700]/20",
+  accentBar = "from-[#004d59] via-[#ff6700] to-[#feaf00]",
+  badge,
+  badgeTone = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+  valueCls = "text-[#004d59] dark:text-white",
+  onClick,
 }) {
+  const Wrapper = onClick ? "button" : "div";
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-dark_border dark:bg-darklight sm:p-5">
+    <Wrapper
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={`group relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 text-right shadow-sm transition-all duration-300 dark:border-dark_border dark:bg-darklight sm:p-5 ${
+        onClick
+          ? "cursor-pointer hover:-translate-y-0.5 hover:border-[#ff6700]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          : "hover:-translate-y-0.5 hover:shadow-md"
+      }`}
+    >
+      <div className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${accentBar}`} />
+
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-500 dark:text-darkmuted">
-            {label}
-          </p>
-          <p className={`mt-1.5 text-3xl font-extrabold tabular-nums ${valueCls}`}>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold tracking-wide text-slate-500 dark:text-darkmuted">
+              {label}
+            </p>
+            {badge && (
+              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className={`mt-2 text-2xl font-black tabular-nums sm:text-3xl ${valueCls}`}>
             {value}
           </p>
-          {sub && (
-            <p className="mt-1 text-xs text-slate-400 dark:text-darksubtle">{sub}</p>
-          )}
         </div>
         {Icon && (
           <span
-            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${tone}`}
+            className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-105 ${tone}`}
           >
             <Icon className="h-5 w-5" />
           </span>
         )}
       </div>
-    </div>
+
+      {sub && (
+        <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-darksubtle">
+          <span className="h-1 w-1 rounded-full bg-current opacity-60" />
+          {sub}
+        </p>
+      )}
+    </Wrapper>
   );
 }
 
@@ -131,7 +171,7 @@ export function Segmented({ value, onChange, options, label }) {
     <div
       role="tablist"
       aria-label={label}
-      className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-darklight"
+      className="inline-flex max-w-full gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm dark:border-dark_border dark:bg-darklight"
     >
       {options.map((o) => {
         const active = value === o.value;
@@ -142,20 +182,20 @@ export function Segmented({ value, onChange, options, label }) {
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition-all duration-200 ${
               active
-                ? "bg-white text-secondary shadow-sm dark:bg-dark_input dark:text-primary"
-                : "text-slate-500 hover:text-slate-800 dark:text-darkmuted dark:hover:text-white"
+                ? "bg-gradient-to-l from-[#ff6700] to-[#ff6437] text-white shadow-md shadow-[#ff6700]/25"
+                : "text-slate-600 hover:bg-slate-50 hover:text-[#004d59] dark:text-darkmuted dark:hover:bg-dark_input dark:hover:text-white"
             }`}
           >
             {Icon && <Icon className="h-4 w-4" />}
             {o.label}
             {o.count !== undefined && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${
                   active
-                    ? "bg-primary/10 text-primary"
-                    : "bg-slate-200 text-slate-500 dark:bg-white/10 dark:text-darkmuted"
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-darkmuted"
                 }`}
               >
                 {o.count}
@@ -195,7 +235,7 @@ export function ModalShell({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -204,39 +244,46 @@ export function ModalShell({
       aria-label={title}
       dir="rtl"
     >
-      <div className="flex max-h-[92vh] w-full max-w-[860px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:border dark:border-dark_border dark:bg-darklight">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4 dark:border-dark_border dark:bg-white/[0.02] sm:px-6">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <Avatar name={avatarName || title} size="lg" />
-            <div className="min-w-0">
-              <h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-white">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-darkmuted">
-                  {subtitle}
-                </p>
-              )}
+      <div className="flex max-h-[92vh] w-full max-w-[900px] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-dark_border dark:bg-darklight">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#004d59] via-[#003b46] to-[#002a33] px-5 py-4 text-white sm:px-6 sm:py-5">
+          <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-[#ff6700]/25 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-12 right-12 h-28 w-28 rounded-full bg-[#feaf00]/15 blur-2xl" />
+
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff6700] to-[#feaf00] text-base font-black text-white shadow-lg shadow-[#ff6700]/30">
+                {getInitials(avatarName || title) || "؟"}
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-extrabold text-white sm:text-xl">
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="mt-0.5 truncate text-xs font-medium text-white/75">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-1">
-            {onRefresh && (
+            <div className="flex items-center gap-1.5">
+              {onRefresh && (
+                <button
+                  onClick={onRefresh}
+                  aria-label="تحديث"
+                  title="تحديث"
+                  className="rounded-xl border border-white/15 bg-white/10 p-2 text-white/85 backdrop-blur-sm transition-colors hover:bg-white/20 hover:text-white"
+                >
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+                </button>
+              )}
               <button
-                onClick={onRefresh}
-                aria-label="تحديث"
-                title="تحديث"
-                className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-primary dark:text-darkmuted dark:hover:bg-white/5"
+                onClick={onClose}
+                aria-label="إغلاق"
+                className="rounded-xl border border-white/15 bg-white/10 p-2 text-white/85 backdrop-blur-sm transition-colors hover:bg-rose-500/80 hover:text-white"
               >
-                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+                <X className="h-5 w-5" />
               </button>
-            )}
-            <button
-              onClick={onClose}
-              aria-label="إغلاق"
-              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-darkmuted dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            </div>
           </div>
         </div>
 
@@ -250,8 +297,12 @@ export function ModalShell({
 export function ModalSkeleton() {
   return (
     <div className="animate-pulse space-y-4">
-      <div className="h-28 rounded-2xl bg-slate-100 dark:bg-dark_input" />
-      <div className="h-9 w-72 rounded-xl bg-slate-100 dark:bg-dark_input" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-24 rounded-2xl bg-slate-100 dark:bg-dark_input" />
+        ))}
+      </div>
+      <div className="h-10 w-72 rounded-xl bg-slate-100 dark:bg-dark_input" />
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="h-14 rounded-xl bg-slate-100 dark:bg-dark_input" />
       ))}

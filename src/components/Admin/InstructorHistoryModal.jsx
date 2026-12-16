@@ -109,10 +109,10 @@ export default function InstructorHistoryModal({ instructorId, instructorName, o
             <div className="flex gap-2 overflow-x-auto pb-1">
               <button
                 onClick={() => handleMonthChange("")}
-                className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all ${
                   selectedMonth === ""
-                    ? "border-primary bg-primary text-white"
-                    : "border-slate-200 text-slate-600 hover:border-primary/50 dark:border-dark_border dark:text-darkmuted"
+                    ? "border-[#ff6700] bg-gradient-to-l from-[#ff6700] to-[#ff6437] text-white shadow-sm shadow-[#ff6700]/25"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-[#ff6700]/50 dark:border-dark_border dark:bg-darkmode dark:text-darkmuted"
                 }`}
               >
                 كل الشهور
@@ -121,10 +121,10 @@ export default function InstructorHistoryModal({ instructorId, instructorName, o
                 <button
                   key={m.monthKey}
                   onClick={() => handleMonthChange(m.monthKey)}
-                  className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  className={`flex-shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all ${
                     selectedMonth === m.monthKey
-                      ? "border-primary bg-primary text-white"
-                      : "border-slate-200 text-slate-600 hover:border-primary/50 dark:border-dark_border dark:text-darkmuted"
+                      ? "border-[#ff6700] bg-gradient-to-l from-[#ff6700] to-[#ff6437] text-white shadow-sm shadow-[#ff6700]/25"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-[#ff6700]/50 dark:border-dark_border dark:bg-darkmode dark:text-darkmuted"
                   }`}
                 >
                   {formatMonthLabel(m.monthKey)} · {m.sessionsCount}
@@ -155,9 +155,9 @@ export default function InstructorHistoryModal({ instructorId, instructorName, o
                 مفيش جلسات في الفترة دي
               </p>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-dark_border">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-dark_border dark:bg-darkmode">
                 <div
-                  className={`hidden border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 dark:border-dark_border dark:bg-white/[0.02] dark:text-darkmuted ${ROW_GRID}`}
+                  className={`hidden border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 text-xs font-extrabold text-[#004d59] dark:border-dark_border dark:bg-white/[0.02] dark:text-darkmuted ${ROW_GRID}`}
                 >
                   <span>الجلسة</span>
                   <span>حضور</span>

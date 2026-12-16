@@ -406,29 +406,88 @@ export async function GET(req) {
       hours: minutesToHoursDecimal(m.minutes),
     }));
 
+    const currMonth = monthlyActivity[monthlyActivity.length - 1] || { sessions: 0, hours: 0 };
+    const prevMonth = monthlyActivity[monthlyActivity.length - 2] || { sessions: 0, hours: 0 };
+    const monthGrowthPct =
+      prevMonth.hours > 0
+        ? Math.round(((currMonth.hours - prevMonth.hours) / prevMonth.hours) * 100)
+        : currMonth.hours > 0
+        ? 100
+        : 0;
+
+    // توزيع الباقات حسب النوع
+    const tierMeta = [
+      { key: "3months", name: "3 أشهر", color: "#ff6700" },
+      { key: "6months", name: "6 أشهر", color: "#004d59" },
+      { key: "9months", name: "9 أشهر", color: "#feaf00" },
+      { key: "12months", name: "12 شهر", color: "#ff6437" },
+    ];
+    const packageTiers = tierMeta
+      .map((tier) => {
+        const list = formattedStudents.filter((s) => s.credit.packageType === tier.key);
+        return {
+          key: tier.key,
+          name: tier.name,
+          count: list.length,
+          remainingHours: Math.round(list.reduce((sum, s) => sum + s.credit.remainingHours, 0) * 10) / 10,
+          color: tier.color,
+        };
+      })
+      .filter((t) => t.count > 0);
+
+    const totalPurchasedHours = Math.round((totalUsedHours + totalRemainingHours) * 100) / 100;
+    const hoursUtilizationPct =
+      totalPurchasedHours > 0
+        ? Math.min(100, Math.round((totalUsedHours / totalPurchasedHours) * 100))
+        : 0;
+
+    // قائمة الطلاب اللي محتاجين متابعة فورية (رصيد منخفض أو منتهي)
+    const attentionStudents = formattedStudents
+      .filter((s) => s.credit.status === "low" || s.credit.status === "expired")
+      .sort((a, b) => a.credit.remainingHours - b.credit.remainingHours)
+      .slice(0, 6)
+      .map((s) => ({
+        _id: s._id,
+        name: s.name,
+        enrollmentNumber: s.enrollmentNumber,
+        remainingHours: s.credit.remainingHours,
+        totalHours: s.credit.totalHours,
+        status: s.credit.status,
+        packageType: s.credit.packageType,
+      }));
+
     const charts = {
       monthlyActivity,
+      monthGrowthPct,
+      totalPurchasedHours,
+      hoursUtilizationPct,
+      packageTiers,
+      attentionStudents,
       creditDistribution: [
         { key: "active", name: "نشط", value: activeStudents, color: "#10b981" },
-        { key: "low", name: "رصيد منخفض", value: lowBalanceStudents, color: "#f59e0b" },
-        { key: "expired", name: "منتهي", value: expiredStudents, color: "#ef4444" },
-        { key: "frozen", name: "مجمد", value: frozenStudents, color: "#0ea5e9" },
+        { key: "low", name: "رصيد منخفض", value: lowBalanceStudents, color: "#feaf00" },
+        { key: "expired", name: "منتهي", value: expiredStudents, color: "#ff6437" },
+        { key: "frozen", name: "مجمد", value: frozenStudents, color: "#004d59" },
         { key: "no_package", name: "بدون باقة", value: noPackageStudents, color: "#64748b" },
       ].filter((item) => item.value > 0),
       topInstructors: formattedInstructors.slice(0, 6).map((inst) => ({
+        _id: inst._id,
         name: inst.name.split(" ").slice(0, 2).join(" "),
+        fullName: inst.name,
         hours: inst.totalHours,
+        minutes: inst.totalMinutes,
         sessions: inst.totalSessions,
+        groupsCount: inst.groups.length,
       })),
       attendanceBreakdown: [
         { name: "حاضر", value: presentCount, color: "#10b981" },
-        { name: "غائب", value: absentCount, color: "#ef4444" },
-        { name: "أخرى / معذور", value: excusedCount, color: "#0ea5e9" },
+        { name: "غائب", value: absentCount, color: "#ff6437" },
+        { name: "أخرى / معذور", value: excusedCount, color: "#feaf00" },
       ].filter((a) => a.value > 0),
       groupBreakdown: [
-        { name: "نشطة", value: stats.groups.active, color: "#10b981" },
-        { name: "مكتملة", value: stats.groups.completed, color: "#0ea5e9" },
-        { name: "مسودة", value: stats.groups.draft, color: "#94a3b8" },
+        { name: "نشطة", value: stats.groups.active, color: "#ff6700" },
+        { name: "مكتملة", value: stats.groups.completed, color: "#10b981" },
+        { name: "مسودة", value: stats.groups.draft, color: "#64748b" },
       ].filter((g) => g.value > 0),
     };
 

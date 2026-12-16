@@ -115,27 +115,29 @@ export default function StudentHistoryModal({ studentId, studentName, onClose })
       ) : (
         <div className={`space-y-6 transition-opacity ${loading ? "opacity-60" : ""}`}>
           {/* ── Balance ── */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <div className="rounded-2xl border border-slate-200 p-5 dark:border-dark_border">
-              <p className="text-sm font-semibold text-slate-500 dark:text-darkmuted">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darkmode">
+              <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#004d59] via-[#ff6700] to-[#feaf00]" />
+              <p className="text-xs font-bold text-slate-500 dark:text-darkmuted">
                 الساعات المتبقية
               </p>
-              <p className={`mt-1 text-4xl font-extrabold tabular-nums ${tone.text}`}>
+              <p className={`mt-1.5 text-4xl font-black tabular-nums ${tone.text}`}>
                 {s.totalHoursRemaining}
-                <span className="ms-1.5 text-base font-semibold text-slate-400">ساعة</span>
+                <span className="ms-1.5 text-base font-bold text-slate-400">ساعة</span>
               </p>
               <ProgressBar pct={remainingPct} tone={tone.bar} className="mt-3" />
-              <p className="mt-2 text-xs text-slate-500 dark:text-darkmuted">
+              <p className="mt-2.5 text-xs text-slate-500 dark:text-darkmuted">
                 استُخدم {s.totalHoursUsed} من إجمالي {s.totalHoursPurchased} ساعة اشتراها
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 p-5 dark:border-dark_border">
-              <p className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-darkmuted">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darkmode">
+              <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-emerald-500 to-teal-500" />
+              <p className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-darkmuted">
                 <CheckCircle className="h-4 w-4 text-emerald-500" />
                 جلسات حضرها
               </p>
-              <p className="mt-1 text-4xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+              <p className="mt-1.5 text-4xl font-black tabular-nums text-[#004d59] dark:text-white">
                 {s.totalSessionsAttended}
               </p>
               <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
