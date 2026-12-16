@@ -90,6 +90,9 @@ export const useAdminNavigation = () => {
           item("dashboard.sectionGuestPopup", "Guest Popup", "/admin/sectionGuestPopup", "ion:sparkles-outline"),
           item("dashboard.testimonials", "Testimonials", "/admin/Testimonials", "ion:chatbubbles-outline"),
           item("dashboard.projects", "Projects Showcase", "/admin/projects", "ion:briefcase-outline"),
+          item("dashboard.about", "About Page", "/admin/about", "ion:information-circle-outline"),
+          item("dashboard.youngLeaders", "Young Tech Leaders", "/admin/young-leaders", "ion:people-outline"),
+          item("dashboard.highlights", "Highlights", "/admin/highlights", "ion:play-circle-outline"),
         ],
       },
       {
@@ -100,7 +103,6 @@ export const useAdminNavigation = () => {
           item("dashboard.groups", "Groups", "/admin/groups", "ion:people-outline"),
           item("dashboard.courses", "Courses", "/admin/courses", "ion:book-outline"),
           item("nav.curriculum", "Curriculum", "/admin/curriculum", "ion:library-outline"),
-          item("dashboard.about", "About & Highlights", "/admin/about", "ion:information-circle-outline"),
           item("dashboard.Schedules", "Schedules", "/admin/schedules", "ion:time-outline"),
           item("dashboard.rescheduleRequests", "Reschedule Requests", "/admin/reschedule-requests", "ion:swap-horizontal-outline"),
           item("nav.meetingLink", "Meeting Link", "/admin/meetingLinkAdmin", "ion:link-outline"),

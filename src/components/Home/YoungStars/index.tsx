@@ -243,23 +243,36 @@ const YoungStars = () => {
     setSelectedProject(project);
   };
 
-  /* ----- Fetch ----- */
+  /* ----- Fetch Young Tech Leaders (Students) ----- */
   useEffect(() => {
-    const fetchProjects = async () => {
+    const fetchLeaders = async () => {
       try {
-        const res = await fetch("/api/projects?limit=50");
+        const res = await fetch("/api/young-leaders");
         const data = await res.json();
         if (data?.success && Array.isArray(data.data)) {
-          setProjects(data.data.filter((p: Project) => p.featured === true));
+          const mapped: Project[] = data.data
+            .filter((l: any) => l.featured !== false)
+            .map((l: any) => ({
+              _id: l._id,
+              title: l.title || l.name,
+              description: l.description || "",
+              image: l.image || "",
+              video: l.video || "",
+              portfolioLink: l.portfolioLink || "",
+              student: { id: l._id, name: l.name },
+              featured: l.featured !== false,
+              createdAt: l.createdAt,
+            }));
+          setProjects(mapped);
         }
       } catch (err) {
-        console.error("Failed to load projects:", err);
+        console.error("Failed to load young leaders:", err);
         setProjects([]);
       } finally {
         setLoading(false);
       }
     };
-    fetchProjects();
+    fetchLeaders();
   }, []);
 
   /* ----- Auto slide (موبايل فقط) ----- */

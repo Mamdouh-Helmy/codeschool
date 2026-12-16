@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
+import { useLocale } from "@/app/context/LocaleContext";
 
 const ROTATE_MS = 5000;
 // خليها true لو عايز صورة صغيرة جنب كل صف في القايمة (التصميم الأصلي من غيرها)
@@ -79,38 +80,68 @@ const Thumb = ({
 
 const Highlight = () => {
   const { t } = useI18n();
+  const { locale } = useLocale();
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hovering, setHovering] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [dbStats, setDbStats] = useState<Array<{ number: string; label_ar?: string; label_en?: string }> | null>(null);
+  const [dbStories, setDbStories] = useState<Array<{ title_ar?: string; title_en?: string; url: string; thumb?: string }> | null>(null);
 
-  const stats = [
-    { number: "2500+", label: t("highlight.stats.parents") },
-    { number: "890+", label: t("highlight.stats.coders") },
-    { number: "3214+", label: t("highlight.stats.participants") },
-    { number: "16+", label: t("highlight.stats.partnerships") },
-  ];
+  useEffect(() => {
+    fetch("/api/highlights")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data) {
+          if (Array.isArray(res.data.stats) && res.data.stats.length > 0) {
+            setDbStats(res.data.stats);
+          }
+          if (Array.isArray(res.data.stories) && res.data.stories.length > 0) {
+            setDbStories(res.data.stories);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  const stories: Story[] = [
-    {
-      title: t("highlight.slides.graduation"),
-      url: "https://youtube.com/shorts/5N1bYifaCws?si=iy3qO9nS0WXymkM2",
-    },
-    {
-      title: t("highlight.slides.studentProjects") || "مشاريع الطلاب",
-      url: "https://youtube.com/shorts/Xl6WWxK8HWY?si=vhUt4IfSGuMIVz_j",
-    },
-    {
-      title: t("highlight.slides.showcase"),
-      url: "https://www.facebook.com/reel/1241224360842408",
-      thumb: "/images/highlight/showcase.jpg",
-    },
-    {
-      title: t("highlight.slides.competition"),
-      url: "https://www.facebook.com/reel/846940067682949",
-      thumb: "/images/highlight/competition.jpg",
-    },
-  ];
+  const stats = dbStats
+    ? dbStats.map((s) => ({
+        number: s.number,
+        label: (locale === "ar" ? s.label_ar : s.label_en) || s.label_ar || s.label_en || "",
+      }))
+    : [
+        { number: "2500+", label: t("highlight.stats.parents") },
+        { number: "890+", label: t("highlight.stats.coders") },
+        { number: "3214+", label: t("highlight.stats.participants") },
+        { number: "16+", label: t("highlight.stats.partnerships") },
+      ];
+
+  const stories: Story[] = dbStories
+    ? dbStories.map((st) => ({
+        title: (locale === "ar" ? st.title_ar : st.title_en) || st.title_ar || st.title_en || "",
+        url: st.url,
+        thumb: st.thumb || undefined,
+      }))
+    : [
+        {
+          title: t("highlight.slides.graduation"),
+          url: "https://youtube.com/shorts/5N1bYifaCws?si=iy3qO9nS0WXymkM2",
+        },
+        {
+          title: t("highlight.slides.studentProjects") || "مشاريع الطلاب",
+          url: "https://youtube.com/shorts/Xl6WWxK8HWY?si=vhUt4IfSGuMIVz_j",
+        },
+        {
+          title: t("highlight.slides.showcase"),
+          url: "https://www.facebook.com/reel/1241224360842408",
+          thumb: "/images/highlight/showcase.jpg",
+        },
+        {
+          title: t("highlight.slides.competition"),
+          url: "https://www.facebook.com/reel/846940067682949",
+          thumb: "/images/highlight/competition.jpg",
+        },
+      ];
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
