@@ -3,7 +3,7 @@ import HeroSub from "@/components/SharedComponent/HeroSub";
 import DynamicPricing, {
   type PricingPlan,
 } from "@/components/Home/Pricing/DynamicPricing";
-import React from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { connectDB } from "@/lib/mongodb";
 import PricingPlanModel from "@/app/models/PricingPlan";
@@ -73,7 +73,9 @@ export default async function SubscriptionsPage() {
         }
         breadcrumbLinks={breadcrumbLinks}
       />
-      <DynamicPricing initialPlans={initialPlans} />
+      <Suspense fallback={null}>
+        <DynamicPricing initialPlans={initialPlans} />
+      </Suspense>
     </>
   );
 }

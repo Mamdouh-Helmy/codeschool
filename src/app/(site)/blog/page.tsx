@@ -1,6 +1,6 @@
 //app/(site)/blog/page.tsx
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import BlogCard from "@/components/SharedComponent/Blog/blogCard";
 import TagsSystem from "@/components/Blog/TagsSystem";
@@ -30,7 +30,7 @@ interface BreadcrumbLink {
   text: string;
 }
 
-export default function BlogPage() {
+function BlogContent() {
   const { t } = useI18n();
   const { locale } = useLocale();
   const searchParams = useSearchParams();
@@ -245,5 +245,13 @@ export default function BlogPage() {
 
       <TicketSection />
     </>
+  );
+}
+
+export default function BlogPage() {
+  return (
+    <Suspense fallback={null}>
+      <BlogContent />
+    </Suspense>
   );
 }

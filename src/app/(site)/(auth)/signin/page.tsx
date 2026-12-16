@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Signin from "@/components/Auth/SignIn";
 import Breadcrumb from "@/components/Common/Breadcrumb";
 
-const SigninPage = () => {
+const SigninContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSession();
@@ -50,4 +50,10 @@ const SigninPage = () => {
   );
 };
 
-export default SigninPage;
+export default function SigninPage() {
+  return (
+    <Suspense fallback={null}>
+      <SigninContent />
+    </Suspense>
+  );
+}
