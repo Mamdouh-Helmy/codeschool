@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { Plus, Pencil, Trash2, FolderKanban, X } from "lucide-react";
+import CloudinaryImageField from "./CloudinaryImageField";
 
 interface CategoryItem {
   _id: string;
@@ -162,14 +163,13 @@ export default function CurriculumCategoriesManager() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Cover Image URL
+                Cover Image (Cloudinary)
               </label>
-              <input
-                type="text"
+              <CloudinaryImageField
                 value={form.cover_image}
-                onChange={(e) => setForm({ ...form, cover_image: e.target.value })}
-                placeholder="https://..."
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+                onChange={(url) => setForm({ ...form, cover_image: url })}
+                folder="curriculum-categories"
+                placeholder="Cover Image URL"
               />
             </div>
             <div>

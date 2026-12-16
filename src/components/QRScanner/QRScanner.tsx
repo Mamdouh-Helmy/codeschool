@@ -130,6 +130,24 @@ export default function QRScanner() {
     setError("");
 
     try {
+      // ✅ دعم مسح روابط البورتفوليو وبطاقة التواصل الرقمية مباشرة
+      if (scannedData.includes("/portfolio/")) {
+        let targetPath = scannedData;
+        try {
+          const parsed = new URL(scannedData);
+          targetPath = `${parsed.pathname}${parsed.search}`;
+        } catch {
+          // already relative or plain path
+        }
+        if (!targetPath.endsWith("/card") && !targetPath.includes("/card?")) {
+          const base = targetPath.split("?")[0].replace(/\/+$/, "");
+          targetPath = `${base}/card`;
+        }
+        toast.success(t("scanner.scanSuccess") || "تم المسح بنجاح");
+        router.push(targetPath);
+        return;
+      }
+
       const qrToken = extractTokenFromUrl(scannedData);
       if (!qrToken) {
         setError(t("scanner.invalidQR") || "QR code غير صالح");

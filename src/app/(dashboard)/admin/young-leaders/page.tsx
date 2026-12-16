@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Users, X, Star } from "lucide-react";
+import CloudinaryImageField from "@/components/Admin/CloudinaryImageField";
 
 interface Leader {
   _id: string;
@@ -158,11 +159,11 @@ export default function AdminYoungLeadersPage() {
               placeholder="Age (e.g. 12)"
               className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
-            <input
+            <CloudinaryImageField
               value={form.image}
-              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              onChange={(url) => setForm({ ...form, image: url })}
+              folder="young-leaders"
               placeholder="Student Photo URL"
-              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
             <input
               value={form.video}

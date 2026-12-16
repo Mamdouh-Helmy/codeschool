@@ -358,6 +358,9 @@ const en = {
   "dashboard.overview": "Overview",
   "dashboard.webinars": "Webinars",
   "dashboard.projects": "Projects",
+  "dashboard.about": "About Page",
+  "dashboard.youngLeaders": "Young Tech Leaders",
+  "dashboard.highlights": "Highlights",
   "dashboard.blogs": "Blogs",
   "dashboard.events": "Events",
   "dashboard.testimonials": "Testimonials",
@@ -1247,7 +1250,8 @@ const en = {
 
   "profile.showQR": "Show QR Code",
   "profile.myQRCode": "My QR Code",
-  "profile.qrInstructions": "This code can be scanned to get your information",
+  "profile.qrInstructions": "Scan this QR code to open your Digital Business Card and save contact details",
+  "portfolio.qr.previewCard": "Preview Digital Business Card",
   "profile.qrGenerationFailed": "Failed to generate QR Code",
   "profile.generatingQR": "Generating QR Code...",
 

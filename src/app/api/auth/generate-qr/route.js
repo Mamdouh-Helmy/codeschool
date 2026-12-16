@@ -56,21 +56,9 @@ export async function POST(req) {
       );
     }
 
-    // 🔥 إنشاء رابط البورتفليو مباشرة باستخدام username
+    // الرابط المباشر للـ Digital Business Card (ثابت بالـ portfolio._id حتى لو تغير الـ username)
     const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
 
-    if (!user.username) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "User does not have a username",
-        },
-        { status: 400 },
-      );
-    }
-
-    // الرابط المباشر للبورتفليو
-    // جيب الـ portfolio id أولاً
     const Portfolio = (await import("../../../models/Portfolio")).default;
     const portfolio = await Portfolio.findOne({ userId: user._id });
 
@@ -84,15 +72,17 @@ export async function POST(req) {
       );
     }
 
-    const portfolioUrl = `${baseUrl}/portfolio/${portfolio._id}`;
+    const cardUrl = `${baseUrl}/portfolio/${portfolio._id}/card`;
+    const slug = portfolio.username || portfolio._id.toString();
+    const portfolioUrl = `${baseUrl}/portfolio/${slug}`;
 
     console.log(
-      "🔗 Generating QR Code with direct portfolio URL:",
-      portfolioUrl,
+      "🔗 Generating QR Code with Digital Business Card URL:",
+      cardUrl,
     );
 
-    // توليد QR Code يحتوي على رابط البورتفليو مباشرة
-    const qrCodeImage = await QRCode.toDataURL(portfolioUrl, {
+    // توليد QR Code يحتوي على رابط الـ Digital Business Card
+    const qrCodeImage = await QRCode.toDataURL(cardUrl, {
       width: 300,
       margin: 2,
       color: {
@@ -107,13 +97,13 @@ export async function POST(req) {
       {
         $set: {
           qrCode: qrCodeImage,
-          qrCodeData: portfolioUrl, // 🔥 حفظ رابط البورتفليو بدلاً من التوكن
+          qrCodeData: cardUrl,
         },
       },
     );
 
     console.log(
-      "✅ QR Code with portfolio URL saved to DB:",
+      "✅ QR Code with Digital Business Card URL saved to DB:",
       result.modifiedCount > 0,
     );
 
@@ -121,8 +111,10 @@ export async function POST(req) {
       {
         success: true,
         qrCode: qrCodeImage,
-        portfolioUrl: portfolioUrl,
-        message: "QR code generated successfully with portfolio link",
+        qrData: cardUrl,
+        cardUrl,
+        portfolioUrl,
+        message: "QR code generated successfully with Digital Business Card link",
       },
       { status: 200 },
     );

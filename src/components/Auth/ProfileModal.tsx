@@ -703,6 +703,16 @@ export default function ProfileModal({ onClose, onProfileUpdate }: Props) {
                       {userData?.role}
                     </span>
                   </div>
+                  {(userData as any)?.qrCodeData && (
+                    <a
+                      href={(userData as any).qrCodeData}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-medium transition-colors"
+                    >
+                      {t("portfolio.qr.previewCard") || "Preview Digital Business Card"}
+                    </a>
+                  )}
                 </>
               ) : (
                 <div className="py-8">

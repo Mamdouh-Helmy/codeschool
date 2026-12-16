@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Save, Video, BarChart3 } from "lucide-react";
+import CloudinaryImageField from "@/components/Admin/CloudinaryImageField";
 
 interface StatRow {
   number: string;
@@ -193,15 +194,15 @@ export default function AdminHighlightsPage() {
               placeholder="Video URL (YT/FB/IG)"
               className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
-            <input
+            <CloudinaryImageField
               value={story.thumb}
-              onChange={(e) => {
+              onChange={(url) => {
                 const copy = [...stories];
-                copy[idx].thumb = e.target.value;
+                copy[idx].thumb = url;
                 setStories(copy);
               }}
+              folder="highlights"
               placeholder="Thumbnail URL (optional)"
-              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
             <button
               type="button"

@@ -354,6 +354,9 @@ const ar = {
   "dashboard.overview": "نظرة عامة",
   "dashboard.webinars": "الندوات",
   "dashboard.projects": "المشاريع",
+  "dashboard.about": "صفحة عن الأكاديمية",
+  "dashboard.youngLeaders": "قادة التكنولوجيا الصغار",
+  "dashboard.highlights": "أبرز اللقطات (Highlights)",
   "dashboard.blogs": "المدونة",
   "dashboard.events": "الأحداث",
   "dashboard.testimonials": "آراء العملاء",
@@ -1201,7 +1204,8 @@ const ar = {
   "profile.showQR": "عرض QR Code",
   "profile.myQRCode": "الرمز QR الخاص بي",
   "profile.qrInstructions":
-    "يمكن استخدام هذا الرمز للمسح الضوئي والحصول على معلوماتك",
+    "امسح الكود لفتح بطاقة التواصل الرقمية وحفظ بيانات الاتصال مباشرة",
+  "portfolio.qr.previewCard": "معاينة بطاقة التواصل الرقمية",
   "profile.qrGenerationFailed": "فشل توليد QR Code",
   "profile.generatingQR": "جاري توليد QR Code...",
 
