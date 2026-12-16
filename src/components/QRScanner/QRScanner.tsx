@@ -139,9 +139,11 @@ export default function QRScanner() {
         } catch {
           // already relative or plain path
         }
-        if (!targetPath.endsWith("/card") && !targetPath.includes("/card?")) {
-          const base = targetPath.split("?")[0].replace(/\/+$/, "");
-          targetPath = `${base}/card`;
+        const cleanPath = targetPath.split("?")[0].replace(/\/+$/, "");
+        if (!cleanPath.startsWith("/portfolio/card/")) {
+          const parts = cleanPath.split("/").filter(Boolean);
+          const slugOrId = parts[parts.length - 1];
+          targetPath = `/portfolio/card/${slugOrId}`;
         }
         toast.success(t("scanner.scanSuccess") || "تم المسح بنجاح");
         router.push(targetPath);

@@ -1,12 +1,11 @@
 // components/portfolio/sections/BasicInfoSection.tsx
 "use client";
 import { useState, useEffect, useRef } from "react";
-import QRCode from "qrcode";
 import {
   User, Mail, MapPin, Phone, FileText, Briefcase,
   Image as ImageIcon, Loader2, X, FileUp, TrendingUp, GitCommit,
   FileText as PdfIcon, Eye, Download, RefreshCw, Trash2, CheckCircle2,
-  AlertTriangle, Link2, QrCode, ExternalLink,
+  AlertTriangle, Link2,
 } from "lucide-react";
 import { PortfolioFormData, ContactInfo } from "@/types/portfolio";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -436,20 +435,8 @@ export default function BasicInfoSection({ data, onChange, ownerName, portfolioI
 
   const [showCvPreview, setShowCvPreview] = useState(false);
   const [downloadingCv, setDownloadingCv] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   const cvFileName = buildCvFileName(ownerName);
-
-  useEffect(() => {
-    if (!portfolioId || typeof window === "undefined") {
-      setQrDataUrl("");
-      return;
-    }
-    const cardUrl = `${window.location.origin}/portfolio/${portfolioId}/card`;
-    QRCode.toDataURL(cardUrl, { width: 220, margin: 2 })
-      .then((url) => setQrDataUrl(url))
-      .catch(() => setQrDataUrl(""));
-  }, [portfolioId]);
 
   useEffect(() => {
     setForm({
@@ -783,47 +770,6 @@ export default function BasicInfoSection({ data, onChange, ownerName, portfolioI
               (3–30 chars: a-z, 0-9, -, _)
             </p>
           </div>
-
-          {/* Digital Business Card QR Code */}
-          {portfolioId && qrDataUrl && (
-            <div className="pt-4 border-t border-white/10">
-              <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
-                <img
-                  src={qrDataUrl}
-                  alt="Digital Business Card QR Code"
-                  className="w-28 h-28 rounded-lg bg-white p-1.5 shrink-0"
-                />
-                <div className="space-y-2 text-center sm:text-left">
-                  <div className="flex items-center justify-center sm:justify-start gap-2 text-sm font-semibold text-white">
-                    <QrCode size={16} className="text-emerald-400" />
-                    <span>Digital Business Card QR</span>
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    Scanning this QR opens your contact card with a Save Contact (.vcf) button. It stays valid even if you change your username.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                    <a
-                      href={`/portfolio/${portfolioId}/card`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 text-xs font-medium transition-colors"
-                    >
-                      <ExternalLink size={13} />
-                      <span>Preview Card</span>
-                    </a>
-                    <a
-                      href={qrDataUrl}
-                      download={`portfolio-qr-${form.username || portfolioId}.png`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 text-white hover:bg-white/20 text-xs font-medium transition-colors"
-                    >
-                      <Download size={13} />
-                      <span>Download QR</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
         </div>
       </div>

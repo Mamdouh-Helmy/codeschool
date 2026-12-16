@@ -149,6 +149,7 @@ export async function fetchPortfolio(
 
     return {
       id: p._id,
+      username: p.username || "",
       title: p.title,
       description: p.description || "",
       ownerName: owner?.name || "Portfolio",

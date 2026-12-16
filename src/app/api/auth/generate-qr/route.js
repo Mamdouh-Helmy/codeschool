@@ -72,8 +72,8 @@ export async function POST(req) {
       );
     }
 
-    const cardUrl = `${baseUrl}/portfolio/${portfolio._id}/card`;
     const slug = portfolio.username || portfolio._id.toString();
+    const cardUrl = `${baseUrl}/portfolio/card/${slug}`;
     const portfolioUrl = `${baseUrl}/portfolio/${slug}`;
 
     console.log(
