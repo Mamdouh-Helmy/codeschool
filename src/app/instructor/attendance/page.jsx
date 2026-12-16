@@ -2,7 +2,7 @@
 // src/app/instructor/attendance/page.jsx
 
 import React, {
-  memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState,
+  Suspense, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -1179,7 +1179,9 @@ export default function InstructorAttendanceEntry() {
     <>
       <AttendanceReveal />
       <div style={{ animation: "attIn .7s .45s backwards cubic-bezier(.2,.8,.2,1)" }}>
-        <InstructorAttendancePage />
+        <Suspense fallback={null}>
+          <InstructorAttendancePage />
+        </Suspense>
       </div>
     </>
   );

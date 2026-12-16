@@ -1,7 +1,7 @@
 "use client";
 // src/app/instructor/evaluation/page.jsx
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -1497,10 +1497,18 @@ function InterviewEvaluation({ interviewId }) {
 }
 
 // ─── Entry ───────────────────────────────────────────────────────────────────
-export default function InstructorEvaluationPage() {
+function InstructorEvaluationContent() {
   const sp = useSearchParams();
   const interviewId = sp.get("interview");
   return interviewId
     ? <InterviewEvaluation interviewId={interviewId} />
     : <SessionEvaluationPage />;
+}
+
+export default function InstructorEvaluationPage() {
+  return (
+    <Suspense fallback={null}>
+      <InstructorEvaluationContent />
+    </Suspense>
+  );
 }

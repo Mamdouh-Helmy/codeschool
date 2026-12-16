@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Target,
@@ -89,7 +89,7 @@ interface CampaignStats {
   avgROI: number;
 }
 
-export default function MarketingCampaignsPage() {
+function MarketingCampaignsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -1528,5 +1528,13 @@ export default function MarketingCampaignsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MarketingCampaignsPage() {
+  return (
+    <Suspense fallback={null}>
+      <MarketingCampaignsContent />
+    </Suspense>
   );
 }
