@@ -43,6 +43,7 @@ interface LanguageType {
 interface CurriculumStage {
     _id?: string;
     age_category_id?: string;
+    category_id?: string | { _id: string } | null;
     age_range: AgeRange | string;
     name_en?: string;
     name_ar?: string;
@@ -70,6 +71,10 @@ interface CurriculumStageFormProps {
 const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: CurriculumStageFormProps) => {
     const [form, setForm] = useState<CurriculumStage>(() => ({
         age_category_id: initial?.age_category_id || '',
+        category_id:
+            typeof initial?.category_id === 'object' && initial?.category_id !== null
+                ? initial.category_id._id
+                : initial?.category_id || '',
         age_range: initial?.age_range || { en: '', ar: '' },
         name_en: initial?.name_en || '',  // من AgeCategory
         name_ar: initial?.name_ar || '',  // من AgeCategory
@@ -102,6 +107,18 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
     const [durationSearch, setDurationSearch] = useState<string>('');
     const [showDurationDropdown, setShowDurationDropdown] = useState<boolean>(false);
     const [customDurations, setCustomDurations] = useState<string[]>([]);
+    const [folderCategories, setFolderCategories] = useState<Array<{ _id: string; name: string }>>([]);
+
+    useEffect(() => {
+        fetch('/api/curriculum/categories')
+            .then((r) => r.json())
+            .then((res) => {
+                if (res?.success && Array.isArray(res.data)) {
+                    setFolderCategories(res.data);
+                }
+            })
+            .catch(() => {});
+    }, []);
 
     const platformDropdownRef = useRef<HTMLDivElement>(null);
     const durationDropdownRef = useRef<HTMLDivElement>(null);
@@ -400,6 +417,7 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
         try {
             const payload = {
                 age_category_id: form.age_category_id,
+                category_id: form.category_id || null,
                 age_range: form.age_range,
                 name_en: form.name_en,
                 name_ar: form.name_ar,
@@ -502,6 +520,24 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                                 </option>
                             ))}
                         </select>
+
+                        <div className="mt-4">
+                            <label className="block text-13 font-medium text-MidnightNavyText dark:text-white mb-2">
+                                {t('curriculum.folderCategory') || 'Curriculum Folder (Category)'}
+                            </label>
+                            <select
+                                value={typeof form.category_id === 'string' ? form.category_id : ''}
+                                onChange={(e) => setForm((prev) => ({ ...prev, category_id: e.target.value }))}
+                                className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 transition-all duration-200"
+                            >
+                                <option value="">{t('curriculum.noFolder') || 'Uncategorized'}</option>
+                                {folderCategories.map((fc) => (
+                                    <option key={fc._id} value={fc._id}>
+                                        {fc.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
                         {/* عرض البيانات المنسوخة من الفئة العمرية */}
                         {form.age_category_id && (

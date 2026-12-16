@@ -7,7 +7,6 @@ import StageCard from './StageCard';
 import StageModal from './StageModal';
 import TimelineAnimation from './TimelineAnimation';
 import { Rocket, Code, Sparkles } from 'lucide-react';
-import { compareSync } from 'bcryptjs';
 
 // الأنواع
 interface AgeRange {
