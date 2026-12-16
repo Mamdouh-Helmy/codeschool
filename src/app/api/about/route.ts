@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import AboutSettings from "../../models/AboutSettings";
 import { ABOUT_CONTENT } from "@/components/About/aboutContent";
+import { ensureAdmin } from "@/lib/adminGuard";
 
 export async function GET() {
   try {
@@ -25,6 +26,9 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     await connectDB();
     const body = await request.json();
 

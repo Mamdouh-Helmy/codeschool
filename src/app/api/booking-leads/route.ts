@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import BookingLead from "../../models/BookingLead";
-import { requireAdmin } from "@/utils/authMiddleware";
+import { ensureAdmin } from "@/lib/adminGuard";
 
 export async function GET(req: NextRequest) {
-  const authCheck = await requireAdmin(req);
-  if (!authCheck.authorized) {
-    return "response" in authCheck
-      ? authCheck.response
-      : NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await ensureAdmin(req);
+  if (denied) return denied;
 
   await connectDB();
   const leads = await BookingLead.find({}).sort({ createdAt: -1 }).limit(200).lean();

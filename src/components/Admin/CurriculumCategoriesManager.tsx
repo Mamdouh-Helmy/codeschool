@@ -214,11 +214,14 @@ export default function CurriculumCategoriesManager() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ category_id: categoryId }),
     });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
       setStages((prev) =>
         prev.map((s) => (s._id === stageId ? { ...s, category_id: categoryId } : s)),
       );
       toast.success(t("cms.common.savedSuccess"));
+    } else {
+      toast.error(json?.message || t("cms.common.saveError"));
     }
   };
 

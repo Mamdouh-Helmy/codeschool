@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import YoungLeader from "../../models/YoungLeader";
+import { ensureAdmin } from "@/lib/adminGuard";
 
 export async function GET() {
   try {
@@ -21,6 +22,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     await connectDB();
     const body = await request.json();
 

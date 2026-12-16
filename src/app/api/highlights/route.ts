@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import HighlightSettings from "../../models/HighlightSettings";
+import { ensureAdmin } from "@/lib/adminGuard";
 
 const DEFAULT_DATA = {
   stats: [
@@ -59,6 +60,9 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     await connectDB();
     const body = await request.json();
 

@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import YoungLeader from "../../../models/YoungLeader";
+import { ensureAdmin } from "@/lib/adminGuard";
 
 export async function PUT(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     await connectDB();
     const { id } = await context.params;
     const body = await request.json();
@@ -47,10 +51,13 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     await connectDB();
     const { id } = await context.params;
     const deleted = await YoungLeader.findByIdAndDelete(id);
