@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { fetchPortfolio } from "@/lib/fetchPortfolio";
@@ -20,12 +20,18 @@ interface LayoutProps {
   params: Promise<{ id: string }>;
 }
 
+function toAbsoluteUrl(url: string): string {
+  if (!url) return `${BASE}${FALLBACK_IMAGE}`;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${BASE}${url.startsWith("/") ? "" : "/"}${url}`;
+}
+
 // صور base64 (data:) مش بتشتغل في الـ preview، فبنتخطاها
 function pickImage(...candidates: Array<string | undefined | null>): string {
   for (const img of candidates) {
-    if (img && !img.startsWith("data:")) return img;
+    if (img && !img.startsWith("data:")) return toAbsoluteUrl(img);
   }
-  return FALLBACK_IMAGE;
+  return `${BASE}${FALLBACK_IMAGE}`;
 }
 
 function clip(text: string, max: number): string {
@@ -45,17 +51,19 @@ export async function generateMetadata({
     robots: { index: false, follow: false },
   };
 
-  if (!mongoose.Types.ObjectId.isValid(id)) return notAvailable;
+  if (!id) return notAvailable;
 
   try {
     await connectDB();
 
+    const normalized = id.trim().toLowerCase();
+    const query = mongoose.Types.ObjectId.isValid(id)
+      ? { $or: [{ username: normalized }, { _id: id }], isPublished: true }
+      : { username: normalized, isPublished: true };
+
     // قراءة مباشرة من الداتابيز: مفيش زيادة في views
-    const portfolio: any = await Portfolio.findOne({
-      _id: id,
-      isPublished: true,
-    })
-      .select("title description ownerRole ownerImage userId")
+    const portfolio: any = await Portfolio.findOne(query)
+      .select("title description ownerRole ownerImage userId username")
       .lean();
 
     if (!portfolio) return notAvailable;
@@ -77,7 +85,8 @@ export async function generateMetadata({
     );
 
     const image = pickImage(portfolio.ownerImage, user?.image);
-    const url = `${BASE}/portfolio/${id}`;
+    const canonicalSlug = portfolio.username || id;
+    const url = `${BASE}/portfolio/${canonicalSlug}`;
 
     return {
       title,
@@ -89,10 +98,10 @@ export async function generateMetadata({
         title,
         description,
         siteName: "CodeSchool",
-        images: [{ url: image, alt: name }],
+        images: [{ url: image, width: 800, height: 800, alt: name }],
       },
       twitter: {
-        card: "summary",
+        card: "summary_large_image",
         title,
         description,
         images: [image],
@@ -113,6 +122,14 @@ export default async function PortfolioTemplateLayout({
 
   if (!portfolio) {
     notFound();
+  }
+
+  // ✅ إذا كان للبورتفوليو username مخصص وتم الدخول بالـ ID القديم، وجّه تلقائياً للـ username
+  if (
+    portfolio.username &&
+    id.trim().toLowerCase() !== portfolio.username.trim().toLowerCase()
+  ) {
+    redirect(`/portfolio/${encodeURIComponent(portfolio.username)}`);
   }
 
   return (

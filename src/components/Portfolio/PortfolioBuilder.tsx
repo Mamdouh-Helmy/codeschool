@@ -72,6 +72,7 @@ export default function PortfolioBuilder() {
       if (data.success && data.portfolio) {
         setPortfolio({
           ...data.portfolio,
+          username: data.portfolio.username || "",
           certificates: data.portfolio.certificates || [],
           cvUrl: data.portfolio.cvUrl || "",
           stats: data.portfolio.stats || DEFAULT_STATS,
@@ -177,6 +178,7 @@ export default function PortfolioBuilder() {
       if (data.success) {
         setPortfolio({
           ...data.portfolio,
+          username: data.portfolio.username || "",
           certificates: data.portfolio.certificates || [],
           cvUrl: data.portfolio.cvUrl || "",
           stats: data.portfolio.stats || DEFAULT_STATS,

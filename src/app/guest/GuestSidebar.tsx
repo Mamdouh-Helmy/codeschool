@@ -75,7 +75,11 @@ export default function GuestSidebar({
         const data = await res.json();
         const portfolioObj =
           data.portfolio ?? data.data ?? (Array.isArray(data.portfolios) ? data.portfolios[0] : null);
-        const id = portfolioObj?._id ?? portfolioObj?.id ?? null;
+        const id =
+          portfolioObj?.username ||
+          portfolioObj?._id ||
+          portfolioObj?.id ||
+          null;
         if (!cancelled) setPortfolioId(id);
       } catch {
         if (!cancelled) setPortfolioId(null);

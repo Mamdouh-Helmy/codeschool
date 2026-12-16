@@ -171,7 +171,11 @@ const Header: React.FC = () => {
         (Array.isArray(data.portfolios) ? data.portfolios[0] : null) ??
         (Array.isArray(data) ? data[0] : null);
 
-      const id = portfolioObj?._id ?? portfolioObj?.id ?? null;
+      const id =
+        portfolioObj?.username ||
+        portfolioObj?._id ||
+        portfolioObj?.id ||
+        null;
 
       if (data.success !== false && id) {
         setPortfolioId(id);

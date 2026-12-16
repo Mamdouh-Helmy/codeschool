@@ -24,7 +24,8 @@ const LAYOUTS = [
 export default function SettingsSection({ data, onChange }: SettingsSectionProps) {
   const { t } = useI18n();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const portfolioUrl = `${origin}/portfolio/${data.userId}`;
+  const slug = data.username?.trim() || data._id || data.userId;
+  const portfolioUrl = `${origin}/portfolio/${slug}`;
 
   const set = (field: keyof PortfolioSettings, value: string) =>
     onChange({ settings: { ...data.settings, [field]: value } });

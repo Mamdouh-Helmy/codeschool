@@ -35,6 +35,7 @@ interface GuestUser {
 
 interface PortfolioSummary {
   _id: string;
+  username?: string;
   title: string;
   description?: string;
   isPublished: boolean;
@@ -346,7 +347,7 @@ export default function GuestDashboard() {
 
                       <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
                         <Link
-                          href={portfolio ? `/portfolio/${portfolio._id}` : "/portfolio/builder"}
+                          href={portfolio ? `/portfolio/${portfolio.username || portfolio._id}` : "/portfolio/builder"}
                           target="_blank"
                           className="inline-flex items-center gap-2 px-6 py-3 bg-white rounded-xl font-black hover:bg-orange-50 transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-1 text-sm"
                           style={{ color: "#ff6700" }}
