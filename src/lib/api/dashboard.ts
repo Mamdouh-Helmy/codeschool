@@ -3,8 +3,10 @@ export interface DashboardStats {
   totalStudents: number;
   activeSubscriptions: number;
   monthlyRevenue: number;
+  totalCollectedRevenue?: number;
   courseCompletion: number;
   totalProjects: number;
+  featuredProjects?: number;
   totalBlogs: number;
   totalGroups: number;
   activeGroups: number;
@@ -13,6 +15,8 @@ export interface DashboardStats {
   overdueInvoices: number;
   escrowAmount: number;
   revenueTrendPct: number;
+  zeroBalanceStudents?: number;
+  allStudentsTotal?: number;
 }
 
 export interface FunnelStage {
@@ -81,8 +85,17 @@ export interface DashboardData {
   revenueTrend: RevenuePoint[];
 }
 
-export async function getDashboardData(locale: "ar" | "en" = "en"): Promise<DashboardData> {
-  const res = await fetch(`/api/dashboard`, {
+export async function getDashboardData(
+  locale: "ar" | "en" = "en",
+  from?: string | null,
+  to?: string | null
+): Promise<DashboardData> {
+  const params = new URLSearchParams();
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const qs = params.toString();
+
+  const res = await fetch(qs ? `/api/dashboard?${qs}` : `/api/dashboard`, {
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",

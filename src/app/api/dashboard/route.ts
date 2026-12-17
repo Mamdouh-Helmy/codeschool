@@ -10,7 +10,7 @@ import StudentEvaluation from "../../models/StudentEvaluation";
 import User from "../../models/User";
 import Project from "../../models/Project";
 import BlogPost from "../../models/BlogPost";
-
+import { ensureAdmin } from "@/lib/adminGuard";
 import { FLOW_COLORS } from "../../../lib/constants/dashboard";
 
 // ═══════════════════════════════════════════════════════════
@@ -28,13 +28,21 @@ function fmtTimeAgo(date: Date | string, locale: "ar" | "en"): string {
   const d = Math.floor(diff / 86400000);
 
   if (locale === "ar") {
+    if (m < 1) return "الآن";
     if (m < 60) return `قبل ${m} دقيقة`;
     if (h < 24) return `قبل ${h} ساعة`;
     return `قبل ${d} يوم`;
   }
+  if (m < 1) return "just now";
   if (m < 60) return `${m}m ago`;
   if (h < 24) return `${h}h ago`;
   return `${d}d ago`;
+}
+
+function parseOptionalDate(val: string | null): Date | null {
+  if (!val) return null;
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -45,13 +53,39 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
+    const denied = await ensureAdmin(request);
+    if (denied) return denied;
+
     const locale = getLocale(request);
+    const { searchParams } = new URL(request.url);
+    const fromParam = parseOptionalDate(searchParams.get("from"));
+    const toParam = parseOptionalDate(searchParams.get("to"));
+
     await connectDB();
 
     const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+    const hasCustomRange = !!(fromParam || toParam);
+
+    // الفترة الحالية: إما النطاق المحدد أو الشهر الحالي
+    const periodStart = fromParam
+      ? new Date(fromParam.setHours(0, 0, 0, 0))
+      : new Date(now.getFullYear(), now.getMonth(), 1);
+    const periodEnd = toParam
+      ? new Date(toParam.setHours(23, 59, 59, 999))
+      : now;
+
+    // الفترة السابقة المقابلة لحساب نسبة النمو بدقة
+    const periodDurationMs = Math.max(86400000, periodEnd.getTime() - periodStart.getTime());
+    const prevStart = hasCustomRange
+      ? new Date(periodStart.getTime() - periodDurationMs)
+      : new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevEnd = hasCustomRange
+      ? new Date(periodStart.getTime() - 1)
+      : new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+
+    const dateMatchField = hasCustomRange
+      ? { $gte: periodStart, $lte: periodEnd }
+      : undefined;
 
     // ─── COUNTS (parallel) ──────────────────────────────────
     const [
@@ -61,6 +95,7 @@ export async function GET(request: Request) {
       activeGroups,
       totalInstructors,
       totalProjects,
+      featuredProjects,
       totalBlogs,
       draftPosts,
       pendingInvoices,
@@ -69,7 +104,10 @@ export async function GET(request: Request) {
       totalEvals,
       zeroBalanceStudents,
     ] = await Promise.all([
-      Student.countDocuments({ isDeleted: false }),
+      Student.countDocuments({
+        isDeleted: false,
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      }),
 
       Student.countDocuments({
         isDeleted: false,
@@ -89,6 +127,7 @@ export async function GET(request: Request) {
       User.countDocuments({ role: "instructor", isActive: true }),
 
       Project.countDocuments({ isActive: true }),
+      Project.countDocuments({ isActive: true, featured: true }),
       BlogPost.countDocuments({ status: "published" }),
       BlogPost.countDocuments({ status: "draft" }),
 
@@ -98,8 +137,15 @@ export async function GET(request: Request) {
         dueDate: { $lt: now },
       }),
 
-      StudentEvaluation.countDocuments({ isDeleted: false, finalDecision: "pass" }),
-      StudentEvaluation.countDocuments({ isDeleted: false }),
+      StudentEvaluation.countDocuments({
+        isDeleted: false,
+        finalDecision: "pass",
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      }),
+      StudentEvaluation.countDocuments({
+        isDeleted: false,
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      }),
 
       Student.countDocuments({
         isDeleted: false,
@@ -108,26 +154,65 @@ export async function GET(request: Request) {
       }),
     ]);
 
-    // ─── REVENUE (collected + escrow) ───────────────────────
-    const [thisMonthAgg, lastMonthAgg, escrowAgg] = await Promise.all([
+    // ─── REVENUE (collected period + total recognized + escrow) ───
+    const [
+      thisPeriodAgg,
+      prevPeriodAgg,
+      allTimeCollectedAgg,
+      invoiceEscrowAgg,
+      paymentEscrowAgg,
+    ] = await Promise.all([
       Payment.aggregate([
-        { $match: { type: "payment", status: "completed", date: { $gte: startOfMonth, $lte: now } } },
+        {
+          $match: {
+            type: "payment",
+            status: "completed",
+            date: { $gte: periodStart, $lte: periodEnd },
+          },
+        },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
       Payment.aggregate([
-        { $match: { type: "payment", status: "completed", date: { $gte: lastMonthStart, $lte: lastMonthEnd } } },
+        {
+          $match: {
+            type: "payment",
+            status: "completed",
+            date: { $gte: prevStart, $lte: prevEnd },
+          },
+        },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
-      // ✅ Escrow من Invoice (مش Payment) — لأن Invoice هو اللي بيحمل حالة Escrow
+      Payment.aggregate([
+        { $match: { type: "payment", status: "completed" } },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
+      ]),
       Invoice.aggregate([
         { $match: { status: "Escrow" } },
-        { $group: { _id: null, total: { $sum: { $subtract: ["$totalAmount", "$paidAmount"] } } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: { $max: [0, { $subtract: ["$totalAmount", "$paidAmount"] }] } },
+          },
+        },
+      ]),
+      Payment.aggregate([
+        {
+          $match: {
+            type: "payment",
+            status: "completed",
+            "escrow.status": "in_escrow",
+          },
+        },
+        { $group: { _id: null, total: { $sum: "$amount" } } },
       ]),
     ]);
 
-    const monthlyRevenue = thisMonthAgg[0]?.total || 0;
-    const prevRevenue = lastMonthAgg[0]?.total || 0;
-    const escrowAmount = escrowAgg[0]?.total || 0;
+    const monthlyRevenue = Math.round(thisPeriodAgg[0]?.total || 0);
+    const prevRevenue = Math.round(prevPeriodAgg[0]?.total || 0);
+    const totalCollectedRevenue = Math.round(allTimeCollectedAgg[0]?.total || 0);
+    const escrowFromInvoices = Math.round(invoiceEscrowAgg[0]?.total || 0);
+    const escrowFromPayments = Math.round(paymentEscrowAgg[0]?.total || 0);
+    const escrowAmount = escrowFromPayments > 0 ? escrowFromPayments : escrowFromInvoices;
 
     const revenueTrendPct =
       prevRevenue > 0
@@ -136,9 +221,10 @@ export async function GET(request: Request) {
           ? 100
           : 0;
 
-    const courseCompletion = totalEvals > 0 ? Math.round((completedEvals / totalEvals) * 100) : 0;
+    const courseCompletion =
+      totalEvals > 0 ? Math.min(100, Math.round((completedEvals / totalEvals) * 100)) : 0;
 
-    // ─── PERFORMANCE (weekly engagement) ────────────────────
+    // ─── PERFORMANCE (weekly group capacity clamped 0–100%) ──
     const activeGroupsList = await Group.find({
       isDeleted: false,
       isMakeupGroup: { $ne: true },
@@ -152,19 +238,24 @@ export async function GET(request: Request) {
     const daysAr = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
     const performance = daysEn.map((dayEn, idx) => {
-      const groups = activeGroupsList.filter((g: any) => g.schedule?.daysOfWeek?.includes(dayEn));
+      const matchedGroups = activeGroupsList.filter((g: any) =>
+        g.schedule?.daysOfWeek?.includes(dayEn)
+      );
       const label = locale === "ar" ? daysAr[idx] : dayEn.slice(0, 3);
-      if (groups.length === 0) return { label, value: 0 };
+      if (matchedGroups.length === 0) return { label, value: 0, groups: 0 };
       const avg =
-        groups.reduce((sum: number, g: any) => {
-          const cap = g.maxStudents > 0 ? (g.currentStudentsCount / g.maxStudents) * 100 : 0;
+        matchedGroups.reduce((sum: number, g: any) => {
+          const cap =
+            g.maxStudents > 0
+              ? Math.min(100, ((g.currentStudentsCount || 0) / g.maxStudents) * 100)
+              : 0;
           return sum + cap;
-        }, 0) / groups.length;
-      return { label, value: Math.round(avg) };
+        }, 0) / matchedGroups.length;
+      return { label, value: Math.min(100, Math.round(avg)), groups: matchedGroups.length };
     });
 
     // ─── STUDENT LIFECYCLE ─────────────────────────────────
-    const [enrolled, inGroup, withPackage, attended] = await Promise.all([
+    const [allStudentsCount, inGroup, withPackage, attended] = await Promise.all([
       Student.countDocuments({ isDeleted: false }),
       Student.countDocuments({ isDeleted: false, "academicInfo.groupIds.0": { $exists: true } }),
       Student.countDocuments({ isDeleted: false, "creditSystem.status": "active" }),
@@ -175,7 +266,7 @@ export async function GET(request: Request) {
     ]);
 
     const studentLifecycle = [
-      { stage: "enrolled", count: enrolled, color: FLOW_COLORS.lifecycle.enrolled },
+      { stage: "enrolled", count: allStudentsCount, color: FLOW_COLORS.lifecycle.enrolled },
       { stage: "assigned_to_group", count: inGroup, color: FLOW_COLORS.lifecycle.assigned_to_group },
       { stage: "has_active_package", count: withPackage, color: FLOW_COLORS.lifecycle.has_active_package },
       { stage: "attended_session", count: attended, color: FLOW_COLORS.lifecycle.attended_session },
@@ -183,12 +274,17 @@ export async function GET(request: Request) {
 
     // ─── BILLING FUNNEL ─────────────────────────────────────
     const billingAgg = await Invoice.aggregate([
-      { $match: { status: { $ne: "Voided" } } },
+      {
+        $match: {
+          status: { $ne: "Voided" },
+          ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+        },
+      },
       {
         $group: {
           _id: "$status",
           count: { $sum: 1 },
-          amount: { $sum: { $subtract: ["$totalAmount", "$paidAmount"] } },
+          amount: { $sum: { $max: [0, { $subtract: ["$totalAmount", "$paidAmount"] }] } },
         },
       },
     ]);
@@ -205,31 +301,55 @@ export async function GET(request: Request) {
       { stage: "paid", count: bMap.Paid?.count || 0, amount: 0, color: FLOW_COLORS.billing.paid },
     ];
 
-    // ─── CREDIT HEALTH (fixed buckets) ──────────────────────
+    // ─── CREDIT HEALTH (ثابت: القيم السالبة تُحسب zero مش good) ─
     const creditAgg = await Student.aggregate([
       { $match: { isDeleted: false, "creditSystem.currentPackage": { $ne: null } } },
       {
-        $bucket: {
-          groupBy: "$creditSystem.currentPackage.remainingHours",
-          boundaries: [0, 0.1, 5, 15],
-          default: "good",
-          output: { count: { $sum: 1 } },
+        $project: {
+          bucket: {
+            $switch: {
+              branches: [
+                {
+                  case: { $lte: ["$creditSystem.currentPackage.remainingHours", 0] },
+                  then: "zero",
+                },
+                {
+                  case: { $lte: ["$creditSystem.currentPackage.remainingHours", 5] },
+                  then: "critical",
+                },
+                {
+                  case: { $lte: ["$creditSystem.currentPackage.remainingHours", 15] },
+                  then: "low",
+                },
+              ],
+              default: "good",
+            },
+          },
         },
       },
+      { $group: { _id: "$bucket", count: { $sum: 1 } } },
     ]);
 
     const creditHealth = [
-      { level: "zero", count: creditAgg.find((b: any) => b._id === 0)?.count || 0, color: FLOW_COLORS.credit.zero },
-      { level: "critical", count: creditAgg.find((b: any) => b._id === 0.1)?.count || 0, color: FLOW_COLORS.credit.critical },
-      { level: "low", count: creditAgg.find((b: any) => b._id === 5)?.count || 0, color: FLOW_COLORS.credit.low },
+      { level: "zero", count: creditAgg.find((b: any) => b._id === "zero")?.count || 0, color: FLOW_COLORS.credit.zero },
+      { level: "critical", count: creditAgg.find((b: any) => b._id === "critical")?.count || 0, color: FLOW_COLORS.credit.critical },
+      { level: "low", count: creditAgg.find((b: any) => b._id === "low")?.count || 0, color: FLOW_COLORS.credit.low },
       { level: "good", count: creditAgg.find((b: any) => b._id === "good")?.count || 0, color: FLOW_COLORS.credit.good },
     ];
 
-    // ─── REVENUE TREND (6 months) ───────────────────────────
-    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    // ─── REVENUE TREND (6 months or filtered range) ─────────
+    const trendStart = hasCustomRange
+      ? periodStart
+      : new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
     const trendAgg = await Payment.aggregate([
-      { $match: { type: "payment", status: "completed", date: { $gte: sixMonthsAgo } } },
+      {
+        $match: {
+          type: "payment",
+          status: "completed",
+          date: { $gte: trendStart, $lte: periodEnd },
+        },
+      },
       {
         $group: {
           _id: {
@@ -244,8 +364,9 @@ export async function GET(request: Request) {
 
     const revenueTrend = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const label = d.toLocaleString(locale === "ar" ? "ar-EG" : "en", { month: "short" });
+      const ref = hasCustomRange ? periodEnd : now;
+      const d = new Date(ref.getFullYear(), ref.getMonth() - i, 1);
+      const label = d.toLocaleString(locale === "ar" ? "ar-EG" : "en-US", { month: "short" });
       const y = d.getFullYear();
       const m = d.getMonth() + 1;
 
@@ -257,28 +378,43 @@ export async function GET(request: Request) {
         .filter((t: any) => t._id.y === y && t._id.m === m && t._id.escrow === "in_escrow")
         .reduce((s: number, t: any) => s + t.total, 0);
 
-      revenueTrend.push({ month: label, collected, escrow: esc });
+      revenueTrend.push({ month: label, collected: Math.round(collected), escrow: Math.round(esc) });
     }
 
     // ─── ACTIVITIES ────────────────────────────────────────
     const [payments, evals, groups, users] = await Promise.all([
-      Payment.find({ type: "payment", status: "completed" })
+      Payment.find({
+        type: "payment",
+        status: "completed",
+        ...(dateMatchField ? { date: dateMatchField } : {}),
+      })
         .sort({ date: -1 })
-        .limit(3)
+        .limit(4)
         .populate("studentId", "personalInfo.fullName")
         .lean(),
-      StudentEvaluation.find({ isDeleted: false })
+      StudentEvaluation.find({
+        isDeleted: false,
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      })
         .sort({ createdAt: -1 })
-        .limit(2)
+        .limit(3)
         .populate("studentId", "personalInfo.fullName")
         .populate("groupId", "name")
         .lean(),
-      Group.find({ isDeleted: false, isMakeupGroup: { $ne: true } })
+      Group.find({
+        isDeleted: false,
+        isMakeupGroup: { $ne: true },
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      })
         .sort({ createdAt: -1 })
         .limit(2)
         .select("name code courseSnapshot status createdAt")
         .lean(),
-      User.find({ role: "student", isActive: true })
+      User.find({
+        role: "student",
+        isActive: true,
+        ...(dateMatchField ? { createdAt: dateMatchField } : {}),
+      })
         .sort({ createdAt: -1 })
         .limit(2)
         .select("name createdAt")
@@ -340,8 +476,8 @@ export async function GET(request: Request) {
         id: "zero-balance",
         title: `${zeroBalanceStudents} ${locale === "ar" ? "طالب برصيد صفر" : "students with zero balance"}`,
         description: locale === "ar"
-          ? "الرصيد استنفد — تم تعطيل الإشعارات"
-          : "Credit exhausted — notifications disabled",
+          ? "الرصيد استنفد — يُنصح بمتابعة التجديد"
+          : "Credit exhausted — follow up for renewal",
         timestamp: locale === "ar" ? "الآن" : "now",
         rawTime: Date.now(),
         icon: "ion:alert-circle-outline",
@@ -352,27 +488,31 @@ export async function GET(request: Request) {
     activities.sort((a, b) => b.rawTime - a.rawTime);
 
     // ─── ENROLLMENTS ───────────────────────────────────────
-    const recentStudents = await Student.find({ isDeleted: false })
+    const recentStudents = await Student.find({
+      isDeleted: false,
+      ...(dateMatchField ? { "enrollmentInfo.enrollmentDate": dateMatchField } : {}),
+    })
       .sort({ "enrollmentInfo.enrollmentDate": -1, createdAt: -1 })
-      .limit(8)
+      .limit(9)
       .populate({
         path: "academicInfo.groupIds",
         select: "name courseSnapshot",
       })
       .select(
-        "personalInfo.fullName personalInfo.email enrollmentInfo.enrollmentDate creditSystem.currentPackage academicInfo.groupIds"
+        "personalInfo.fullName personalInfo.email enrollmentInfo.enrollmentDate creditSystem.status creditSystem.currentPackage academicInfo.groupIds"
       )
       .lean();
 
     const enrollments = recentStudents.map((s: any, i: number) => {
       const pkg = s.creditSystem?.currentPackage;
+      const creditStatus = s.creditSystem?.status;
       const progress =
         pkg && pkg.totalHours > 0
-          ? Math.round(((pkg.totalHours - pkg.remainingHours) / pkg.totalHours) * 100)
+          ? Math.max(0, Math.min(100, Math.round(((pkg.totalHours - pkg.remainingHours) / pkg.totalHours) * 100)))
           : 0;
 
       let status: "active" | "pending" | "trial" = "pending";
-      if (pkg?.status === "active") status = "active";
+      if (creditStatus === "active" || pkg?.status === "active") status = "active";
       else if (!s.academicInfo?.groupIds?.length) status = "trial";
 
       const firstGroup = s.academicInfo?.groupIds?.[0];
@@ -403,8 +543,10 @@ export async function GET(request: Request) {
           totalStudents,
           activeSubscriptions,
           monthlyRevenue,
+          totalCollectedRevenue,
           courseCompletion,
           totalProjects,
+          featuredProjects,
           totalBlogs,
           totalGroups,
           activeGroups,
@@ -413,37 +555,44 @@ export async function GET(request: Request) {
           overdueInvoices,
           escrowAmount,
           revenueTrendPct,
+          zeroBalanceStudents,
+          allStudentsTotal: allStudentsCount,
         },
         performance,
-        activities: activities.slice(0, 6).map(({ rawTime, ...r }) => r),
-        enrollments: enrollments.slice(0, 5),
+        activities: activities.slice(0, 8).map(({ rawTime, ...r }) => r),
+        enrollments: enrollments.slice(0, 6),
         content: {
           stats: [
             {
               label: locale === "ar" ? "المقالات المنشورة" : "Published Posts",
               value: totalBlogs.toString(),
               change: `${draftPosts} ${locale === "ar" ? "مسودة" : "drafts"}`,
-              isPositive: draftPosts < 5,
+              isPositive: true,
               icon: "ion:document-text",
             },
             {
               label: locale === "ar" ? "المشاريع النشطة" : "Active Projects",
               value: totalProjects.toString(),
-              change: "+8%",
-              isPositive: true,
+              change: `${featuredProjects} ${locale === "ar" ? "مميز" : "featured"}`,
+              isPositive: featuredProjects > 0,
               icon: "ion:rocket",
             },
           ],
           actions: [
             {
               label: locale === "ar" ? "كتابة مقال جديد" : "Write New Blog Post",
-              description: locale === "ar" ? "إنشاء محتوى" : "Content creation",
+              description: locale === "ar" ? "إدارة المقالات" : "Manage blog posts",
               href: "/admin/blogs",
             },
             {
               label: locale === "ar" ? "عرض مشاريع الطلاب" : "View Student Projects",
-              description: locale === "ar" ? "مراجعة المحفظة" : "Portfolio review",
+              description: locale === "ar" ? "معرض المشاريع" : "Projects showcase",
               href: "/admin/projects",
+            },
+            {
+              label: locale === "ar" ? "إدارة صفحة عن الأكاديمية" : "Manage About Page",
+              description: locale === "ar" ? "تحرير المحتوى والقصص" : "Edit story & stats",
+              href: "/admin/about",
             },
           ],
         },

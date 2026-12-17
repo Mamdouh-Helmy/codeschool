@@ -11,7 +11,11 @@ type State = {
   lastUpdated: Date | null;
 };
 
-export function useDashboardData(locale: "ar" | "en" = "en") {
+export function useDashboardData(
+  locale: "ar" | "en" = "en",
+  from?: string | null,
+  to?: string | null
+) {
   const [state, setState] = useState<State>({
     data: null,
     loading: true,
@@ -22,12 +26,12 @@ export function useDashboardData(locale: "ar" | "en" = "en") {
   const fetchData = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
-      const data = await getDashboardData(locale);
+      const data = await getDashboardData(locale, from, to);
       setState({ data, loading: false, error: null, lastUpdated: new Date() });
     } catch (err: any) {
       setState((s) => ({ ...s, loading: false, error: err?.message || "Failed to fetch" }));
     }
-  }, [locale]);
+  }, [locale, from, to]);
 
   useEffect(() => {
     fetchData();
