@@ -19,11 +19,11 @@ export default function AdminDashboardPage() {
   const { locale } = useLocale();
   const typedLocale = (locale || "en") as "ar" | "en";
 
-  const { data, loading, error } = useDashboardData(typedLocale);
+  const { data, loading, error, refresh } = useDashboardData(typedLocale, from, to);
 
   const filteredData = useMemo(() => {
     if (!data) return data;
-    if (!query) return data;
+    if (!query.trim()) return data;
 
     const q = query.toLowerCase();
 
@@ -43,14 +43,23 @@ export default function AdminDashboardPage() {
     };
   }, [data, query]);
 
-  if (loading) return <DashboardSkeleton />;
+  if (loading && !data) return <DashboardSkeleton />;
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-xl font-bold text-red-600">Error Loading Dashboard</h2>
-          <p className="mt-2 text-[13px] text-slate-500">{error}</p>
+        <div className="rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-dark_border dark:bg-darklight">
+          <h2 className="text-lg font-extrabold text-rose-600">
+            {typedLocale === "ar" ? "تعذّر تحميل لوحة التحكم" : "Error Loading Dashboard"}
+          </h2>
+          <p className="mt-2 text-xs text-slate-500 dark:text-darkmuted">{error}</p>
+          <button
+            type="button"
+            onClick={refresh}
+            className="mt-4 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-white shadow-md shadow-primary/25 hover:bg-accent-hover"
+          >
+            {typedLocale === "ar" ? "إعادة المحاولة" : "Try Again"}
+          </button>
         </div>
       </div>
     );
@@ -59,7 +68,9 @@ export default function AdminDashboardPage() {
   if (!filteredData) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <p className="text-slate-500">No data available</p>
+        <p className="text-slate-500">
+          {typedLocale === "ar" ? "لا توجد بيانات متاحة" : "No data available"}
+        </p>
       </div>
     );
   }
@@ -68,6 +79,8 @@ export default function AdminDashboardPage() {
     <DashboardContent
       dashboardData={filteredData}
       user={user || { name: "Admin", role: "admin", image: null }}
+      onRefresh={refresh}
+      refreshing={loading}
     />
   );
 }

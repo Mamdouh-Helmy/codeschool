@@ -2,20 +2,25 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumStage from "../../../models/CurriculumStage";
 import CurriculumCategory from "../../../models/CurriculumCategory";
+import AgeCategory from "../../../models/AgeCategory";
 
 export async function GET() {
   try {
     await connectDB();
-    const [stages, categories] = await Promise.all([
+    const [stages, categories, ageCategories] = await Promise.all([
       CurriculumStage.find({})
         .select(
-          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type",
+          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url",
         )
         .sort({ order_index: 1 })
         .lean(),
       CurriculumCategory.find({})
         .select("name slug cover_image color order")
         .sort({ order: 1, createdAt: 1 })
+        .lean(),
+      AgeCategory.find({ is_active: true })
+        .select("age_range name_en name_ar description_en description_ar order icon")
+        .sort({ order: 1 })
         .lean(),
     ]);
 
@@ -24,6 +29,7 @@ export async function GET() {
         success: true,
         data: stages,
         categories,
+        ageCategories,
       },
       {
         headers: {

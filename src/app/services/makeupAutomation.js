@@ -341,21 +341,62 @@ async function sendMakeupMessage(ctx, { role, phone, lang, vars }) {
   }
 }
 
+// ─── Helpers: resolve target student IDs for single or multi-student make-up ─
+function resolveMakeupStudentIds(group) {
+  const fromMakeupArray = Array.isArray(group?.makeupInfo?.studentIds)
+    ? group.makeupInfo.studentIds
+    : [];
+  const fromGroupStudents = Array.isArray(group?.students) ? group.students : [];
+  const fromSingle = group?.makeupInfo?.studentId ? [group.makeupInfo.studentId] : [];
+
+  const merged =
+    fromMakeupArray.length > 0
+      ? fromMakeupArray
+      : fromGroupStudents.length > 0
+        ? fromGroupStudents
+        : fromSingle;
+
+  const unique = [];
+  const seen = new Set();
+  for (const raw of merged) {
+    const id = (raw?._id || raw?.studentId || raw)?.toString();
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      unique.push(id);
+    }
+  }
+  return unique;
+}
+
+function formatStudentNamesSummary(students, lang) {
+  const names = students
+    .map((s) => s.personalInfo?.fullName?.trim())
+    .filter(Boolean);
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0];
+  if (names.length <= 3) return names.join(lang === "ar" ? "، " : ", ");
+  const head = names.slice(0, 3).join(lang === "ar" ? "، " : ", ");
+  const rest = names.length - 3;
+  return lang === "ar" ? `${head} و${rest} آخرين` : `${head} & ${rest} more`;
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────
 
 export async function sendMakeupGroupNotifications(group, generatedSessions = []) {
-  const { studentId, originalSessionId } = group.makeupInfo || {};
-  if (!studentId) {
-    return { success: false, reason: "no_student", results: {} };
+  const { originalSessionId } = group.makeupInfo || {};
+  const targetStudentIds = resolveMakeupStudentIds(group);
+
+  if (targetStudentIds.length === 0) {
+    return { success: false, reason: "no_student", results: {}, perStudent: [] };
   }
 
   const newSession = await resolveMakeupSession(group._id, generatedSessions);
   if (!newSession) {
-    return { success: false, reason: "no_session", results: {} };
+    return { success: false, reason: "no_session", results: {}, perStudent: [] };
   }
 
-  const [student, originalSession, instructor] = await Promise.all([
-    Student.findById(studentId).lean(),
+  const [students, originalSession, instructor] = await Promise.all([
+    Student.find({ _id: { $in: targetStudentIds }, isDeleted: false }).lean(),
     originalSessionId
       ? Session.findById(originalSessionId)
           .select("title scheduledDate startTime endTime")
@@ -364,101 +405,162 @@ export async function sendMakeupGroupNotifications(group, generatedSessions = []
     findMakeupInstructor(group),
   ]);
 
-  if (!student) {
-    return { success: false, reason: "student_not_found", results: {} };
+  if (!students.length) {
+    return { success: false, reason: "student_not_found", results: {}, perStudent: [] };
   }
 
-  // ✅ NEW: هل الطالب بالغ؟ لو آه → مش بنبعت لولي الأمر خالص
-  const isAdult = student.studentType === "adults";
-
- const isOffline = resolveDeliveryMode(newSession, group) === "offline";
+  const isOffline = resolveDeliveryMode(newSession, group) === "offline";
+  const allAdult = students.every((s) => s.studentType === "adults");
 
   console.log(
-    `\n🎁 [Make-up] ${group.name} (${isOffline ? "OFFLINE" : "ONLINE"}) → ${newSession.title}` +
-    `${isAdult ? "  [ADULT — skip guardian]" : ""}`,
+    `\n🎁 [Make-up] ${group.name} (${isOffline ? "OFFLINE" : "ONLINE"}, ${students.length} student(s)) → ${newSession.title}` +
+      `${allAdult ? "  [ALL ADULT — skip guardians]" : ""}`,
   );
 
-  const studentLang = student.communicationPreferences?.preferredLanguage || "ar";
-  const instructorLang = instructor?.language || "ar";
+  // ── 1. Send notifications per student (Student + Guardian if non-adult) ──
+  const perStudent = [];
+  let lastStudentVars = null;
 
-  const learnerVars = await buildMakeupVariables({
-    group,
-    newSession,
-    originalSession,
-    student,
-    instructor,
-    lang: studentLang,
-    isOffline,
-  });
+  for (const student of students) {
+    const isAdult = student.studentType === "adults";
+    const studentLang = student.communicationPreferences?.preferredLanguage || "ar";
 
-  let instructorVars = {};
-  if (instructor) {
-    if (instructorLang === studentLang) {
-      instructorVars = learnerVars;
-    } else {
-      instructorVars = await buildMakeupVariables({
-        group,
-        newSession,
-        originalSession,
-        student,
-        instructor,
-        lang: instructorLang,
-        isOffline,
-      });
-    }
-  }
+    const learnerVars = await buildMakeupVariables({
+      group,
+      newSession,
+      originalSession,
+      student,
+      instructor,
+      lang: studentLang,
+      isOffline,
+    });
+    lastStudentVars = { vars: learnerVars, lang: studentLang };
 
-  const ctx = {
-    group,
-    student,
-    instructor,
-    newSession,
-    originalSessionId,
-    isOffline,
-  };
+    const ctx = {
+      group,
+      student,
+      instructor,
+      newSession,
+      originalSessionId,
+      isOffline,
+    };
 
-  // ✅ نبني قائمة المستلمين — مع استثناء ولي الأمر للبالغين
-  const recipients = [
-    {
+    const studentRes = await sendMakeupMessage(ctx, {
       role: "student",
       phone: student.personalInfo?.whatsappNumber,
       lang: studentLang,
       vars: learnerVars,
-    },
-    // ✅ guardian — بيتخطى تمامًا لو الطالب adults
-    !isAdult && {
-      role: "guardian",
-      phone: student.guardianInfo?.whatsappNumber || student.guardianInfo?.phone,
-      lang: studentLang,
-      vars: learnerVars,
-    },
-    {
-      role: "instructor",
-      phone: instructor?.profile?.phone?.trim(),
-      lang: instructorLang,
-      vars: instructorVars,
-    },
-  ].filter(Boolean); // 👈 نشيل أي false
+    });
 
-  const results = {};
-  for (const recipient of recipients) {
-    results[recipient.role] = await sendMakeupMessage(ctx, recipient);
-    const { sent, error, templateId } = results[recipient.role];
+    const guardianRes = isAdult
+      ? { sent: false, error: "skipped_adult_student" }
+      : await sendMakeupMessage(ctx, {
+          role: "guardian",
+          phone: student.guardianInfo?.whatsappNumber || student.guardianInfo?.phone,
+          lang: studentLang,
+          vars: learnerVars,
+        });
+
     console.log(
-      `   ${recipient.role.padEnd(10)} ${sent ? `✅ sent (template ${templateId})` : `❌ ${error}`}`,
+      `   👤 ${student.personalInfo?.fullName || student._id}: student=${studentRes.sent ? "✅" : `❌ ${studentRes.error}`}, guardian=${isAdult ? "⏭️ adult" : guardianRes.sent ? "✅" : `❌ ${guardianRes.error}`}`,
+    );
+
+    perStudent.push({
+      studentId: student._id.toString(),
+      name: student.personalInfo?.fullName || "",
+      isAdult,
+      student: studentRes,
+      guardian: guardianRes,
+    });
+  }
+
+  // ── 2. Send ONE notification to the Instructor ─────────────────────────
+  const instructorLang = instructor?.language || "ar";
+  let instructorRes = { sent: false, error: "no_instructor" };
+
+  if (instructor) {
+    const instructorVars =
+      students.length === 1 && lastStudentVars && instructorLang === lastStudentVars.lang
+        ? lastStudentVars.vars
+        : await buildMakeupVariables({
+            group,
+            newSession,
+            originalSession,
+            student: students[0],
+            instructor,
+            lang: instructorLang,
+            isOffline,
+          });
+
+    if (students.length > 1) {
+      instructorVars.studentName = formatStudentNamesSummary(students, instructorLang);
+      instructorVars.studentSalutation = instructorVars.studentName;
+    }
+
+    instructorRes = await sendMakeupMessage(
+      { group, student: students[0], instructor, newSession, originalSessionId, isOffline },
+      {
+        role: "instructor",
+        phone: instructor?.profile?.phone?.trim(),
+        lang: instructorLang,
+        vars: instructorVars,
+      },
+    );
+    console.log(
+      `   👨‍🏫 instructor ${instructorRes.sent ? `✅ sent (template ${instructorRes.templateId})` : `❌ ${instructorRes.error}`}`,
     );
   }
 
-  // ✅ نتأكد إن results.guardian موجودة حتى لو متخطية (للاتساق)
-  if (isAdult && !results.guardian) {
-    results.guardian = { sent: false, error: "skipped_adult_student" };
-  }
+  // ── 3. Aggregate summary + backward-compatible `results` ───────────────
+  const studentSentCount = perStudent.filter((p) => p.student?.sent).length;
+  const studentFailedCount = perStudent.length - studentSentCount;
+  const guardianTargets = perStudent.filter((p) => !p.isAdult);
+  const guardianSentCount = guardianTargets.filter((p) => p.guardian?.sent).length;
+  const guardianFailedCount = guardianTargets.length - guardianSentCount;
+  const guardianSkippedCount = perStudent.length - guardianTargets.length;
+
+  const results = {
+    student: {
+      sent: studentFailedCount === 0 && studentSentCount > 0,
+      sentCount: studentSentCount,
+      totalCount: perStudent.length,
+      error:
+        studentFailedCount === 0
+          ? null
+          : perStudent.find((p) => !p.student?.sent)?.student?.error || "send_failed",
+    },
+    guardian: allAdult
+      ? { sent: false, error: "skipped_adult_student", sentCount: 0, totalCount: 0 }
+      : {
+          sent: guardianFailedCount === 0 && guardianSentCount > 0,
+          sentCount: guardianSentCount,
+          totalCount: guardianTargets.length,
+          error:
+            guardianFailedCount === 0
+              ? null
+              : guardianTargets.find((p) => !p.guardian?.sent)?.guardian?.error || "send_failed",
+        },
+    instructor: instructorRes,
+  };
+
+  const anySent =
+    studentSentCount > 0 || guardianSentCount > 0 || !!instructorRes?.sent;
 
   return {
-    success: Object.values(results).some((r) => r.sent),
+    success: anySent,
     isOffline,
-    isAdult,
+    isAdult: allAdult,
     results,
+    perStudent,
+    summary: {
+      totalStudents: perStudent.length,
+      studentSent: studentSentCount,
+      studentFailed: studentFailedCount,
+      guardianSent: guardianSentCount,
+      guardianFailed: guardianFailedCount,
+      guardianSkipped: guardianSkippedCount,
+      instructorSent: !!instructorRes?.sent,
+    },
   };
 }
 

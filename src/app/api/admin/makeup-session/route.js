@@ -1,54 +1,90 @@
 // app/api/admin/makeup-session/route.js
 // ═══════════════════════════════════════════════════════════════════════════
-// ✅ ADMIN — إنشاء حصة تعويضية (Make-up Session)
+// ✅ ADMIN — إنشاء حصة تعويضية (Make-up Session) — Group-First + Multi/All Students
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// GET                       → جيب قائمة الطلاب المؤهلين (رصيد > 0)
-// GET  ?search=xxx          → ابحث عن طالب مؤهل
-// GET  ?studentId=xxx       → جيب جروبات الطالب + المدرسين بتوعهم
-// GET  ?groupId=xxx         → جيب سيشنز الجروب ده بحالاتها
-// GET  ?action=available-links  → جيب اللينكات المتاحة للجدول الجديد
-//                                  (days, timeFrom, timeTo)
-// POST                      → أنشئ جروب تعويضي وفعّله فورًا
-//
-// الجروب التعويضي بيتعمل ويتفعّل في نفس الـ request (مفيش خطوة Activate تانية):
-//   1. إنشاء الجروب
-//   2. توليد السيشن + حجز اللينك        (onMakeupGroupActivated)
-//   3. إرسال رسائل (طالب / ولي أمر للـkids / مدرس) من قوالب الداتا بيس بس
-//
-// ✅ دعم Online / Offline:
-//   - Online: الأدمن يختار لينكات اجتماع للجدول الجديد
-//     (بيتم فحصها ضد reservations الموجودة مسبقًا)
-//   - Offline: مفيش لينكات — بنعتمد على locationDetails
-//
-// ✅ Kids/Adults:
-//   - للطالب البالغ (studentType === "adults") → مفيش رسالة لولي الأمر
-//   - للطفل → رسالة ولي الأمر بتتبعت زي ما هي
-//
-// ✅ فلتر الرصيد (GET + POST):
-//   - قائمة الطلاب في GET بقت بترجّع بس الطلاب اللي عنده رصيد > 0
-//   - الطالب اللي معندهوش باكدج أو رصيده صفر مش هيظهر في القائمة
-//   - POST بيرفض الإضافة لو الطالب مش مؤهل (رصيد صفر أو مفيش باكدج)
+// GET                               → جيب الجروبات النشطة/المكتملة لاختيار الجروب أولاً (?search=)
+// GET ?mode=students&search=xxx     → جيب الطلاب المؤهلين (للتوافق)
+// GET ?studentId=xxx                → جيب جروبات الطالب (للتوافق)
+// GET ?groupId=xxx                  → جيب سيشنز الجروب + طلاب الجروب مع بيانات الرصيد والحضور
+// GET ?action=available-links       → جيب اللينكات المتاحة للجدول الجديد
+// POST                              → أنشئ جروب تعويضي لطالب واحد أو عدة طلاب أو كل طلاب الجروب
 
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import Group from "../../../models/Group";
 import Student from "../../../models/Student";
 import Session from "../../../models/Session";
-import Course from "../../../models/Course";
+import Course from "../../../models/Course"; // ensure Course model registered for populate
 import MeetingLink from "../../../models/MeetingLink";
 import { requireAdmin } from "@/utils/authMiddleware";
-import mongoose from "mongoose";
 import { findScheduleConflict } from "@/utils/checkMeetingLinks";
-// ✅ اتغير الـ import — بقى من makeupAutomation بدل groupAutomation
 import { onMakeupGroupActivated } from "../../../services/makeupAutomation";
 
-// ─── Helper: التحقق من تعارض المدرس ────────────────────────────────────────
-async function checkInstructorConflicts(
-  instructorIds,
-  schedule,
-  excludeGroupId = null,
-) {
+void Course;
+
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// ─── Helper: تنسيق بيانات الطالب للفرونت ─────────────────────────────────────
+function formatStudentRecord(s) {
+  const studentType = s.studentType || "kids";
+  const pkg = s.creditSystem?.currentPackage || null;
+  const remainingHours = pkg?.remainingHours || 0;
+
+  return {
+    _id: s._id,
+    name: s.personalInfo?.fullName || "",
+    enrollmentNumber: s.enrollmentNumber || "",
+    phone: s.personalInfo?.phone || "",
+    whatsappNumber: s.personalInfo?.whatsappNumber || "",
+    gender: s.personalInfo?.gender || "male",
+    nickname: s.personalInfo?.nickname || null,
+    studentType,
+    isAdult: studentType === "adults",
+    remainingHours,
+    hasPackage: !!pkg,
+    eligible: !!pkg && remainingHours > 0,
+    packageName: pkg?.packageName || "",
+    packageType: pkg?.packageType || "",
+  };
+}
+
+// ─── Helper: تنسيق بيانات الجروب للفرونت ─────────────────────────────────────
+function formatGroupRecord(g) {
+  const studentIds = (g.students || []).map((st) => (st?.studentId || st)?.toString()).filter(Boolean);
+  return {
+    _id: g._id,
+    name: g.name,
+    code: g.code,
+    status: g.status,
+    groupType: g.groupType || "kids",
+    deliveryMode: g.deliveryMode || "online",
+    location: g.location || "",
+    locationDetails: g.locationDetails || null,
+    schedule: g.schedule,
+    totalSessionsCount: g.totalSessionsCount || 0,
+    studentsCount: studentIds.length,
+    course: g.courseId
+      ? {
+          _id: g.courseId._id || g.courseId,
+          title: g.courseId.title || g.courseSnapshot?.title || "",
+          level: g.courseId.level || g.courseSnapshot?.level || "",
+        }
+      : g.courseSnapshot?.title
+        ? { title: g.courseSnapshot.title, level: g.courseSnapshot.level || "" }
+        : null,
+    instructors: (g.instructors || []).map((i) => ({
+      _id: i.userId?._id || i.userId,
+      name: i.userId?.name || "",
+      email: i.userId?.email || "",
+      gender: i.userId?.gender || "",
+    })),
+  };
+}
+
+// ─── Helper: التحقق من تعارض المدرس ──────────────────────────────────────────
+async function checkInstructorConflicts(instructorIds, schedule, excludeGroupId = null) {
   if (!instructorIds?.length || !schedule) return [];
 
   const scheduleDays = schedule.daysOfWeek || [];
@@ -73,9 +109,7 @@ async function checkInstructorConflicts(
       const es = existingGroup.schedule;
       if (!es) continue;
 
-      const dayOverlap = scheduleDays.some((day) =>
-        es.daysOfWeek?.includes(day),
-      );
+      const dayOverlap = scheduleDays.some((day) => es.daysOfWeek?.includes(day));
       if (!dayOverlap) continue;
 
       const newFrom = timeFrom.replace(":", "");
@@ -89,10 +123,7 @@ async function checkInstructorConflicts(
         (i) => (i.userId?._id || i.userId)?.toString() === userId.toString(),
       );
       const instructorName = instructorEntry?.userId?.name || "المدرب";
-
-      const overlapDays = scheduleDays.filter((day) =>
-        es.daysOfWeek?.includes(day),
-      );
+      const overlapDays = scheduleDays.filter((day) => es.daysOfWeek?.includes(day));
 
       conflicts.push({
         instructorId: userId,
@@ -108,8 +139,29 @@ async function checkInstructorConflicts(
   return conflicts;
 }
 
+// ─── Helper: توحيد وتصفية معرفات الطلاب ─────────────────────────────────────
+function normalizeStudentIdsInput(studentIds, studentId) {
+  const rawList =
+    Array.isArray(studentIds) && studentIds.length > 0
+      ? studentIds
+      : studentId
+        ? [studentId]
+        : [];
+
+  const unique = [];
+  const seen = new Set();
+  for (const id of rawList) {
+    const str = id ? String(id).trim() : "";
+    if (str && !seen.has(str)) {
+      seen.add(str);
+      unique.push(str);
+    }
+  }
+  return unique;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
-// GET — جلب بيانات للـForm
+// GET — جلب بيانات للـ Form (Group-First + backward compatible)
 // ═══════════════════════════════════════════════════════════════════════════
 export async function GET(req) {
   try {
@@ -123,12 +175,9 @@ export async function GET(req) {
     const groupId = searchParams.get("groupId");
     const searchQuery = searchParams.get("search");
     const action = searchParams.get("action");
+    const mode = searchParams.get("mode");
 
-    // ═══════════════════════════════════════════════════════════════════
-    // 0. ✅ action=available-links
-    //    → جيب اللينكات المتاحة للجدول الجديد (مع فحص التعارض)
-    //    Query params: days (comma-separated), timeFrom, timeTo
-    // ═══════════════════════════════════════════════════════════════════
+    // ─── 0. available-links ────────────────────────────────────────────────
     if (action === "available-links") {
       const daysParam = searchParams.get("days");
       const timeFrom = searchParams.get("timeFrom");
@@ -136,19 +185,14 @@ export async function GET(req) {
 
       if (!daysParam || !timeFrom || !timeTo) {
         return NextResponse.json(
-          {
-            success: false,
-            error: "Missing required params: days, timeFrom, timeTo",
-          },
+          { success: false, error: "Missing required params: days, timeFrom, timeTo" },
           { status: 400 },
         );
       }
 
       const daysOfWeek = daysParam.split(",").map((d) => d.trim()).filter(Boolean);
-
       const newSchedule = { daysOfWeek, timeFrom, timeTo };
 
-      // جيب كل اللينكات الفعّالة (مش محذوفة)
       const allLinks = await MeetingLink.find({
         isDeleted: false,
         status: { $in: ["available", "reserved", "in_use"] },
@@ -160,9 +204,7 @@ export async function GET(req) {
       const reservedLinks = [];
 
       for (const link of allLinks) {
-        // ✅ استخدم الدالة الموحدة في checkMeetingLinks
         const conflict = findScheduleConflict(link, newSchedule, null);
-
         if (conflict) {
           reservedLinks.push({
             _id: link._id,
@@ -199,89 +241,75 @@ export async function GET(req) {
       });
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // 1. قايمة الطلاب (بحث + قايمة افتراضية)
-    // ✅ فلتر الرصيد: بنرجّع بس الطلاب اللي عندهم remainingHours > 0
-    // ✅ بنرجّع studentType + isAdult عشان الفرونت يعرف يخفي رسالة
-    //    ولي الأمر للطالب البالغ
-    // ✅ بنرجّع remainingHours + packageName للعرض
-    // ═══════════════════════════════════════════════════════════════════
-    if (!studentId && !groupId) {
+    // ─── 1. mode=students (للتوافق إذا طُلب قائمة الطلاب مباشرة) ─────────────
+    if (mode === "students" && !studentId && !groupId) {
       const q = (searchQuery || "").trim();
-
       const filter = {
         isDeleted: false,
-
-        // ✅ فلتر الرصيد — الطالب لازم يكون عنده باكدج فيها ساعات متبقية
-        //    المفتاح ده بيتحقق تلقائيًا من إن currentPackage موجود (مش null)
-        //    + إن remainingHours > 0
         "creditSystem.currentPackage.remainingHours": { $gt: 0 },
       };
 
       if (q.length >= 2) {
+        const safeQ = escapeRegex(q);
         filter.$or = [
-          { "personalInfo.fullName": { $regex: q, $options: "i" } },
-          { enrollmentNumber: { $regex: q, $options: "i" } },
-          { "personalInfo.phone": { $regex: q, $options: "i" } },
-          { "personalInfo.whatsappNumber": { $regex: q, $options: "i" } },
+          { "personalInfo.fullName": { $regex: safeQ, $options: "i" } },
+          { enrollmentNumber: { $regex: safeQ, $options: "i" } },
+          { "personalInfo.phone": { $regex: safeQ, $options: "i" } },
+          { "personalInfo.whatsappNumber": { $regex: safeQ, $options: "i" } },
         ];
       }
 
-      const limit = q.length >= 2 ? 30 : 50;
-      const sortBy = q.length >= 2
-        ? { "personalInfo.fullName": 1 }
-        : { createdAt: -1 };
-
       const students = await Student.find(filter)
         .select(
-          // ✅ ضفنا creditSystem.currentPackage عشان نرجّع الرصيد للفرونت
           "_id enrollmentNumber personalInfo.fullName personalInfo.phone " +
             "personalInfo.whatsappNumber personalInfo.gender personalInfo.nickname " +
             "createdAt studentType creditSystem.currentPackage",
         )
-        .sort(sortBy)
-        .limit(limit)
+        .sort(q.length >= 2 ? { "personalInfo.fullName": 1 } : { createdAt: -1 })
+        .limit(q.length >= 2 ? 30 : 50)
         .lean();
 
       return NextResponse.json({
         success: true,
-        data: students.map((s) => {
-          const studentType = s.studentType || "kids";
-          const pkg = s.creditSystem?.currentPackage;
-
-          return {
-            _id: s._id,
-            name: s.personalInfo?.fullName || "",
-            enrollmentNumber: s.enrollmentNumber || "",
-            phone: s.personalInfo?.phone || "",
-            whatsappNumber: s.personalInfo?.whatsappNumber || "",
-            gender: s.personalInfo?.gender || "male",
-            nickname: s.personalInfo?.nickname || null,
-            // ✅ نوع الطالب + isAdult
-            studentType,
-            isAdult: studentType === "adults",
-            // ✅ بيانات الرصيد للعرض
-            remainingHours: pkg?.remainingHours || 0,
-            packageName: pkg?.packageName || "",
-            packageType: pkg?.packageType || "",
-          };
-        }),
-        meta: {
-          count: students.length,
-          mode: q.length >= 2 ? "search" : "list",
-          query: q,
-          // ✅ توضيح الفلتر المطبق (يفيد في الـ debugging)
-          filterApplied: {
-            creditRequired: true,
-            minRemainingHours: 1,
-          },
-        },
+        data: students.map(formatStudentRecord),
       });
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // 2. جيب جروبات الطالب + المدرسين
-    // ═══════════════════════════════════════════════════════════════════
+    // ─── 2. Group-First Default: قائمة الجروبات النشطة والمكتملة ──────────
+    if (!studentId && !groupId) {
+      const q = (searchQuery || "").trim();
+      const filter = {
+        isDeleted: false,
+        isMakeupGroup: { $ne: true },
+        status: { $in: ["active", "completed"] },
+      };
+
+      if (q.length >= 1) {
+        const safeQ = escapeRegex(q);
+        filter.$or = [
+          { name: { $regex: safeQ, $options: "i" } },
+          { code: { $regex: safeQ, $options: "i" } },
+          { "courseSnapshot.title": { $regex: safeQ, $options: "i" } },
+        ];
+      }
+
+      const groups = await Group.find(filter)
+        .populate({ path: "courseId", select: "title level" })
+        .populate({ path: "instructors.userId", select: "name email gender profile" })
+        .select(
+          "_id name code groupType courseId courseSnapshot instructors students deliveryMode location locationDetails schedule totalSessionsCount status",
+        )
+        .sort({ status: 1, createdAt: -1 })
+        .limit(80)
+        .lean();
+
+      return NextResponse.json({
+        success: true,
+        data: groups.map(formatGroupRecord),
+      });
+    }
+
+    // ─── 3. ?studentId=xxx (للتوافق) ────────────────────────────────────────
     if (studentId) {
       if (!mongoose.Types.ObjectId.isValid(studentId)) {
         return NextResponse.json(
@@ -295,51 +323,20 @@ export async function GET(req) {
         isDeleted: false,
         status: { $in: ["active", "completed"] },
       })
-        .populate({
-          path: "courseId",
-          select: "title level curriculum",
-        })
-        .populate({
-          path: "instructors.userId",
-          select: "name email gender profile",
-        })
+        .populate({ path: "courseId", select: "title level curriculum" })
+        .populate({ path: "instructors.userId", select: "name email gender profile" })
         .select(
-          "_id name code courseId instructors deliveryMode location locationDetails schedule totalSessionsCount status",
+          "_id name code groupType courseId courseSnapshot instructors students deliveryMode location locationDetails schedule totalSessionsCount status",
         )
         .lean();
 
       return NextResponse.json({
         success: true,
-        data: groups.map((g) => ({
-          _id: g._id,
-          name: g.name,
-          code: g.code,
-          status: g.status,
-          deliveryMode: g.deliveryMode || "online",
-          location: g.location || "",
-          locationDetails: g.locationDetails || null,
-          schedule: g.schedule,
-          totalSessionsCount: g.totalSessionsCount,
-          course: g.courseId
-            ? {
-                _id: g.courseId._id,
-                title: g.courseId.title,
-                level: g.courseId.level,
-              }
-            : null,
-          instructors: (g.instructors || []).map((i) => ({
-            _id: i.userId?._id || i.userId,
-            name: i.userId?.name || "",
-            email: i.userId?.email || "",
-            gender: i.userId?.gender || "",
-          })),
-        })),
+        data: groups.map(formatGroupRecord),
       });
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // 3. جيب سيشنز الجروب + حالة الطالب في كل سيشن
-    // ═══════════════════════════════════════════════════════════════════
+    // ─── 4. ?groupId=xxx → السيشنز + طلاب الجروب مع الرصيد وحالة الحضور ───
     if (groupId) {
       if (!mongoose.Types.ObjectId.isValid(groupId)) {
         return NextResponse.json(
@@ -348,27 +345,46 @@ export async function GET(req) {
         );
       }
 
-      const group = await Group.findById(groupId)
-        .select("students")
-        .lean();
+      const group = await Group.findById(groupId).select("_id name code students").lean();
+      if (!group) {
+        return NextResponse.json(
+          { success: false, error: "Group not found" },
+          { status: 404 },
+        );
+      }
 
-      const sessions = await Session.find({
-        groupId,
-        isDeleted: false,
-      })
-        .select(
-          "_id title moduleIndex sessionNumber lessonIndexes scheduledDate startTime endTime status attendanceTaken attendance",
-        )
-        .sort({ moduleIndex: 1, sessionNumber: 1 })
-        .lean();
+      const rawStudentIds = (group.students || [])
+        .map((s) => s?.studentId || s)
+        .filter((id) => mongoose.Types.ObjectId.isValid(id));
 
-      const studentIds = (group?.students || []).map((s) =>
-        (s.studentId || s).toString(),
-      );
+      const [sessions, students] = await Promise.all([
+        Session.find({ groupId, isDeleted: false })
+          .select(
+            "_id title moduleIndex sessionNumber lessonIndexes scheduledDate startTime endTime status attendanceTaken attendance",
+          )
+          .sort({ moduleIndex: 1, sessionNumber: 1 })
+          .lean(),
+        Student.find({
+          isDeleted: false,
+          $or: [
+            ...(rawStudentIds.length ? [{ _id: { $in: rawStudentIds } }] : []),
+            { "academicInfo.groupIds": new mongoose.Types.ObjectId(groupId) },
+          ],
+        })
+          .select(
+            "_id enrollmentNumber personalInfo.fullName personalInfo.phone " +
+              "personalInfo.whatsappNumber personalInfo.gender personalInfo.nickname " +
+              "studentType creditSystem.currentPackage",
+          )
+          .sort({ "personalInfo.fullName": 1 })
+          .lean(),
+      ]);
+
+      const groupStudentIdSet = new Set(students.map((st) => st._id.toString()));
 
       const sessionsWithStatus = sessions.map((s) => {
         const studentAttendance = (s.attendance || []).filter((a) =>
-          studentIds.includes(a.studentId?.toString()),
+          groupStudentIdSet.has(a.studentId?.toString()),
         );
 
         return {
@@ -389,9 +405,16 @@ export async function GET(req) {
         };
       });
 
+      const formattedStudents = students.map(formatStudentRecord);
+
       return NextResponse.json({
         success: true,
         data: sessionsWithStatus,
+        students: formattedStudents,
+        meta: {
+          studentsTotal: formattedStudents.length,
+          eligibleCount: formattedStudents.filter((s) => s.eligible).length,
+        },
       });
     }
 
@@ -408,6 +431,9 @@ export async function GET(req) {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// POST — إنشاء وتفعيل جروب تعويضي (طالب / عدة طلاب / كل طلاب الجروب)
+// ═══════════════════════════════════════════════════════════════════════════
 export async function POST(req) {
   try {
     const authCheck = await requireAdmin(req);
@@ -420,47 +446,50 @@ export async function POST(req) {
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json(
-        { success: false, error: "Invalid JSON" },
-        { status: 400 },
-      );
+      return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
     }
 
     const {
       studentId,
-      groupId, // الجروب الأصلي
-      sessionId, // السيشن الأصلية
-      instructorId, // المدرس المختار
-      scheduledDate, // تاريخ الحصة التعويضية
+      studentIds,
+      groupId,
+      sessionId,
+      instructorId,
+      scheduledDate,
       startTime,
       endTime,
       newGroupName,
-      deliveryMode, // "online" | "offline"
-      location, // لو offline
-      locationDetails, // لو offline
-      maxStudents = 1,
-      // اللينكات المختارة (للـ Online بس)
+      deliveryMode,
+      location,
+      locationDetails,
+      maxStudents,
       selectedLinkIds = [],
     } = body;
 
-    // ─── Validation ─────────────────────────────────────────────────────
-    if (!studentId || !groupId || !sessionId || !instructorId) {
+    const uniqueStudentIds = normalizeStudentIdsInput(studentIds, studentId);
+
+    // ─── Validation ───────────────────────────────────────────────────────
+    if (uniqueStudentIds.length === 0 || !groupId || !sessionId || !instructorId) {
       return NextResponse.json(
         {
           success: false,
           error:
-            "Missing required fields: studentId, groupId, sessionId, instructorId",
+            "Missing required fields: studentIds (at least 1 student), groupId, sessionId, instructorId",
         },
+        { status: 400 },
+      );
+    }
+
+    if (uniqueStudentIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+      return NextResponse.json(
+        { success: false, error: "One or more invalid student IDs" },
         { status: 400 },
       );
     }
 
     if (!scheduledDate || !startTime || !endTime) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Missing required fields: scheduledDate, startTime, endTime",
-        },
+        { success: false, error: "Missing required fields: scheduledDate, startTime, endTime" },
         { status: 400 },
       );
     }
@@ -474,53 +503,19 @@ export async function POST(req) {
 
     if (!["online", "offline"].includes(deliveryMode)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "deliveryMode must be 'online' or 'offline'",
-        },
+        { success: false, error: "deliveryMode must be 'online' or 'offline'" },
         { status: 400 },
       );
     }
 
-    // ─── 1. تحقق من وجود الطالب ─────────────────────────────────────────
-    const student = await Student.findById(studentId).lean();
-    if (!student) {
-      return NextResponse.json(
-        { success: false, error: "Student not found" },
-        { status: 404 },
-      );
-    }
-
-    const isAdultStudent = student.studentType === "adults";
-
-    // ✅ نوع الجروب التعويضي = نوع الطالب (الجروب فيه طالب واحد بس)
-    //    ده بيتحدد صراحةً عشان الـ default بتاع الـ schema ("kids") مايتطبقش غلط
-    const resolvedGroupType = isAdultStudent ? "adults" : "kids";
-
-    // ═══════════════════════════════════════════════════════════════════
-    // ✅ فحص الرصيد — نرفض لو مفيش باكدج أو الرصيد صفر
-    // ═══════════════════════════════════════════════════════════════════
-    const pkg = student.creditSystem?.currentPackage;
-    const remainingHours = pkg?.remainingHours || 0;
-
-    if (!pkg || remainingHours <= 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: pkg
-            ? "رصيد الطالب صفر — مينفعش نضيفه لحصة تعويضية"
-            : "الطالب معندهوش باقة سارية — مينفعش نضيفه لحصة تعويضية",
-          reason: pkg ? "zero_balance" : "no_package",
-          remainingHours,
-        },
-        { status: 400 },
-      );
-    }
-
-    // ─── 2. تحقق من وجود الجروب الأصلي ──────────────────────────────────
-    const originalGroup = await Group.findById(groupId)
-      .populate({ path: "courseId", select: "title level curriculum" })
-      .lean();
+    // ─── 1. تحقق من الجروب الأصلي والطلاب والسيشن بالتوازي ────────────────
+    const [originalGroup, students, originalSession] = await Promise.all([
+      Group.findById(groupId)
+        .populate({ path: "courseId", select: "title level curriculum" })
+        .lean(),
+      Student.find({ _id: { $in: uniqueStudentIds }, isDeleted: false }).lean(),
+      Session.findOne({ _id: sessionId, groupId, isDeleted: false }).lean(),
+    ]);
 
     if (!originalGroup) {
       return NextResponse.json(
@@ -529,41 +524,6 @@ export async function POST(req) {
       );
     }
 
-    // ─── 3. تحقق إن الطالب فعلاً في الجروب الأصلي ───────────────────────
-    const studentIdsInOriginal = (originalGroup.students || []).map((s) =>
-      (s.studentId || s).toString(),
-    );
-
-    if (!studentIdsInOriginal.includes(studentId.toString())) {
-      return NextResponse.json(
-        { success: false, error: "Student is not enrolled in this group" },
-        { status: 400 },
-      );
-    }
-
-    // ─── 4. تحقق إن المدرس في الجروب الأصلي ─────────────────────────────
-    const instructorEntry = (originalGroup.instructors || []).find(
-      (i) =>
-        (i.userId?._id || i.userId)?.toString() === instructorId.toString(),
-    );
-
-    if (!instructorEntry) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Instructor is not assigned to this group",
-        },
-        { status: 400 },
-      );
-    }
-
-    // ─── 5. تحقق من وجود السيشن الأصلية ─────────────────────────────────
-    const originalSession = await Session.findOne({
-      _id: sessionId,
-      groupId,
-      isDeleted: false,
-    }).lean();
-
     if (!originalSession) {
       return NextResponse.json(
         { success: false, error: "Original session not found in this group" },
@@ -571,12 +531,75 @@ export async function POST(req) {
       );
     }
 
-    // ─── 6. تحقق من تفرد اسم الجروب الجديد ──────────────────────────────
+    const studentsById = new Map(students.map((s) => [s._id.toString(), s]));
+    const missingIds = uniqueStudentIds.filter((id) => !studentsById.has(id));
+    if (missingIds.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `Students not found: ${missingIds.join(", ")}` },
+        { status: 404 },
+      );
+    }
+
+    // تحقق إن كل الطلاب ينتمون للجروب الأصلي (في Group.students أو academicInfo.groupIds)
+    const originalGroupStudentSet = new Set(
+      (originalGroup.students || []).map((s) => (s.studentId || s).toString()),
+    );
+    const notInGroup = students.filter(
+      (s) =>
+        !originalGroupStudentSet.has(s._id.toString()) &&
+        !(s.academicInfo?.groupIds || []).some((gid) => gid.toString() === groupId.toString()),
+    );
+    if (notInGroup.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `الطلاب دول مش مسجلين في الجروب ده: ${notInGroup.map((s) => s.personalInfo?.fullName || s._id).join("، ")}`,
+        },
+        { status: 400 },
+      );
+    }
+
+    // ─── 2. فحص الرصيد لكل طالب مختار ──────────────────────────────────────
+    const ineligibleStudents = students.filter((s) => {
+      const pkg = s.creditSystem?.currentPackage;
+      return !pkg || (pkg.remainingHours || 0) <= 0;
+    });
+
+    if (ineligibleStudents.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `مينفعش إضافة طلاب رصيدهم صفر أو بدون باقة: ${ineligibleStudents
+            .map((s) => s.personalInfo?.fullName || s._id)
+            .join("، ")}`,
+          reason: "ineligible_students",
+          ineligibleStudentIds: ineligibleStudents.map((s) => s._id.toString()),
+        },
+        { status: 400 },
+      );
+    }
+
+    const allAdults = students.every((s) => s.studentType === "adults");
+    const resolvedGroupType = allAdults ? "adults" : "kids";
+
+    // ─── 3. تحقق من المدرس في الجروب الأصلي ───────────────────────────────
+    const instructorEntry = (originalGroup.instructors || []).find(
+      (i) => (i.userId?._id || i.userId)?.toString() === instructorId.toString(),
+    );
+    if (!instructorEntry) {
+      return NextResponse.json(
+        { success: false, error: "Instructor is not assigned to this group" },
+        { status: 400 },
+      );
+    }
+
+    // ─── 4. تحقق من تفرد اسم الجروب الجديد ────────────────────────────────
     const trimmedName = newGroupName.trim();
     const duplicateName = await Group.findOne({
-      name: { $regex: `^${trimmedName}$`, $options: "i" },
+      name: { $regex: `^${escapeRegex(trimmedName)}$`, $options: "i" },
       isDeleted: false,
-    });
+    }).lean();
+
     if (duplicateName) {
       return NextResponse.json(
         {
@@ -587,25 +610,37 @@ export async function POST(req) {
       );
     }
 
-    // ─── 7. امنع تكرار حصة تعويضية لنفس السيشن الأصلية ──────────────────
-    const existingMakeup = await Group.findOne({
+    // ─── 5. منع تكرار حصة تعويضية لنفس الطالب لنفس السيشن ─────────────────
+    const existingMakeups = await Group.find({
       isMakeupGroup: true,
       "makeupInfo.originalSessionId": sessionId,
       isDeleted: false,
-    }).lean();
+    })
+      .select("name students makeupInfo")
+      .lean();
 
-    if (existingMakeup) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `يوجد حصة تعويضية بالفعل لهذه السيشن (${existingMakeup.name})`,
-          existingGroupId: existingMakeup._id,
-        },
-        { status: 409 },
-      );
+    for (const existing of existingMakeups) {
+      const existingIds = new Set([
+        ...(existing.students || []).map((id) => id.toString()),
+        ...(existing.makeupInfo?.studentIds || []).map((id) => id.toString()),
+        ...(existing.makeupInfo?.studentId ? [existing.makeupInfo.studentId.toString()] : []),
+      ]);
+      const overlapping = students.filter((s) => existingIds.has(s._id.toString()));
+      if (overlapping.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `يوجد حصة تعويضية بالفعل لهذه السيشن (${existing.name}) للطلاب: ${overlapping
+              .map((s) => s.personalInfo?.fullName || s._id)
+              .join("، ")}`,
+            existingGroupId: existing._id,
+          },
+          { status: 409 },
+        );
+      }
     }
 
-    // ─── 8. تحقق من مكان الجروب لو Offline ──────────────────────────────
+    // ─── 6. تحقق من المكان لو Offline ──────────────────────────────────────
     if (deliveryMode === "offline") {
       const hasLocationInfo =
         location?.trim() ||
@@ -614,20 +649,15 @@ export async function POST(req) {
 
       if (!hasLocationInfo) {
         return NextResponse.json(
-          {
-            success: false,
-            error: "لازم تحدد مكان الجروب على الماب في حالة الأوفلاين",
-          },
+          { success: false, error: "لازم تحدد مكان الجروب على الماب في حالة الأوفلاين" },
           { status: 400 },
         );
       }
     }
 
-    // ─── 9. بناء schedule للجروب الجديد (يوم واحد بس) ───────────────────
+    // ─── 7. بناء الـ Schedule والتحقق من تعارض المدرس ──────────────────────
     const scheduledDateObj = new Date(scheduledDate);
-    const dayName = scheduledDateObj.toLocaleDateString("en-US", {
-      weekday: "long",
-    });
+    const dayName = scheduledDateObj.toLocaleDateString("en-US", { weekday: "long" });
 
     const newSchedule = {
       startDate: scheduledDateObj,
@@ -637,12 +667,7 @@ export async function POST(req) {
       timezone: "Africa/Cairo",
     };
 
-    // ─── 10. تحقق من تعارض المدرس ──────────────────────────────────────
-    const conflicts = await checkInstructorConflicts(
-      [instructorId],
-      newSchedule,
-    );
-
+    const conflicts = await checkInstructorConflicts([instructorId], newSchedule);
     if (conflicts.length > 0) {
       return NextResponse.json(
         {
@@ -661,30 +686,22 @@ export async function POST(req) {
       );
     }
 
-    // ─── 11. تحقق من اللينكات للـ Online ────────────────────────────────
+    // ─── 8. تحقق من اللينكات للـ Online ────────────────────────────────────
     let validatedLinkIds = [];
-
     if (deliveryMode === "online") {
       if (!Array.isArray(selectedLinkIds) || selectedLinkIds.length === 0) {
         return NextResponse.json(
           {
             success: false,
-            error:
-              "لازم تختار لينك واحد على الأقل للجروب الأونلاين، أو غيّر النوع لأوفلاين",
+            error: "لازم تختار لينك واحد على الأقل للجروب الأونلاين، أو غيّر النوع لأوفلاين",
           },
           { status: 400 },
         );
       }
 
-      const validLinkIds = selectedLinkIds.filter((id) =>
-        mongoose.Types.ObjectId.isValid(id),
-      );
-
+      const validLinkIds = selectedLinkIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
       if (validLinkIds.length === 0) {
-        return NextResponse.json(
-          { success: false, error: "Invalid link IDs" },
-          { status: 400 },
-        );
+        return NextResponse.json({ success: false, error: "Invalid link IDs" }, { status: 400 });
       }
 
       const linksToCheck = await MeetingLink.find({
@@ -699,7 +716,6 @@ export async function POST(req) {
         );
       }
 
-      // ✅ نفصل الفاضي عن المتعارض — الحصة التعويضية سيشن واحدة، فيكفي لينك فاضي واحد
       const conflictingLinks = [];
       const freeLinks = [];
 
@@ -718,7 +734,6 @@ export async function POST(req) {
         }
       }
 
-      // نرفض بس لو مفيش ولا لينك فاضي من المختارين
       if (freeLinks.length === 0) {
         return NextResponse.json(
           {
@@ -730,27 +745,22 @@ export async function POST(req) {
         );
       }
 
-      // نحتفظ بالفاضي بس، وبنفس ترتيب اختيار الأدمن (عشان أول لينك فاضي يتاخد)
       const order = validLinkIds.map(String);
       validatedLinkIds = freeLinks
-        .sort(
-          (a, b) =>
-            order.indexOf(a._id.toString()) - order.indexOf(b._id.toString()),
-        )
+        .sort((a, b) => order.indexOf(a._id.toString()) - order.indexOf(b._id.toString()))
         .map((l) => l._id.toString());
     }
 
-    // ─── 12. ابني courseSnapshot ────────────────────────────────────────
+    // ─── 9. بناء courseSnapshot وإنشاء الجروب ─────────────────────────────
     const course = originalGroup.courseId;
     const courseSnapshot = {
-      title: course?.title || "",
-      level: course?.level || "",
-      curriculumModulesCount: course?.curriculum?.length || 0,
+      title: course?.title || originalGroup.courseSnapshot?.title || "",
+      level: course?.level || originalGroup.courseSnapshot?.level || "",
+      curriculumModulesCount: course?.curriculum?.length || originalGroup.courseSnapshot?.curriculumModulesCount || 0,
       totalLessons:
-        course?.curriculum?.reduce(
-          (sum, m) => sum + (m.lessons?.length || 0),
-          0,
-        ) || 0,
+        course?.curriculum?.reduce((sum, m) => sum + (m.lessons?.length || 0), 0) ||
+        originalGroup.courseSnapshot?.totalLessons ||
+        0,
       totalSessions: 1,
       curriculum:
         course?.curriculum?.map((m) => ({
@@ -762,16 +772,13 @@ export async function POST(req) {
               order: l.order,
               sessionsCount: l.sessionsCount || 2,
             })) || [],
-        })) || [],
+        })) ||
+        originalGroup.courseSnapshot?.curriculum ||
+        [],
     };
 
-    // ─── 13. كود الجروب ──────────────────────────────────────────────────
-    const groupCode = `MAKEUP-${Date.now()}-${Math.random()
-      .toString(36)
-      .substr(2, 4)
-      .toUpperCase()}`;
+    const groupCode = `MAKEUP-${Date.now()}-${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
 
-    // ─── 14. نظّف locationDetails لو online ─────────────────────────────
     const normalizedLocationDetails =
       deliveryMode === "offline"
         ? {
@@ -782,40 +789,26 @@ export async function POST(req) {
             address: locationDetails?.address || "",
             extraDetails: locationDetails?.extraDetails || "",
           }
-        : {
-            lat: null,
-            lng: null,
-            placeName: "",
-            country: "",
-            address: "",
-            extraDetails: "",
-          };
+        : { lat: null, lng: null, placeName: "", country: "", address: "", extraDetails: "" };
 
-    // ─── 15. أنشئ الجروب الجديد (draft لحد ما التفعيل ينجح) ─────────────
+    const resolvedMaxStudents = Math.max(
+      uniqueStudentIds.length,
+      parseInt(maxStudents, 10) || uniqueStudentIds.length,
+    );
+
     const newGroupData = {
       name: trimmedName,
       code: groupCode,
-      courseId: course._id || originalGroup.courseId,
+      courseId: course?._id || originalGroup.courseId,
       courseSnapshot,
-
-      // ✅ FIX: نوع الجروب = نوع الطالب (كان بيتساب للـ default "kids")
       groupType: resolvedGroupType,
-
-      instructors: [
-        {
-          userId: instructorId,
-          countTime: 0,
-        },
-      ],
-      students: [studentId],
-      maxStudents: Math.max(1, parseInt(maxStudents) || 1),
-      currentStudentsCount: 1,
+      instructors: [{ userId: instructorId, countTime: 0 }],
+      students: uniqueStudentIds,
+      maxStudents: resolvedMaxStudents,
+      currentStudentsCount: uniqueStudentIds.length,
       schedule: newSchedule,
       deliveryMode,
-      location:
-        deliveryMode === "offline"
-          ? (location || "").trim()
-          : "",
+      location: deliveryMode === "offline" ? (location || "").trim() : "",
       locationDetails: normalizedLocationDetails,
       pricing: {
         price: 0,
@@ -838,11 +831,10 @@ export async function POST(req) {
       status: "draft",
       sessionsGenerated: false,
       totalSessionsCount: 1,
-
-      // ✅ العلامات المميزة للحصة التعويضية
       isMakeupGroup: true,
       makeupInfo: {
-        studentId,
+        studentId: uniqueStudentIds[0],
+        studentIds: uniqueStudentIds,
         originalSessionId: sessionId,
         originalGroupId: groupId,
         originalSessionTitle: originalSession.title || "",
@@ -850,12 +842,9 @@ export async function POST(req) {
         createdBy: adminUser.id,
         createdAt: new Date(),
       },
-
-      // اللينكات المختارة (بتتقرا وقت التفعيل)
       metadata: {
         selectedLinkIds: validatedLinkIds,
       },
-
       createdBy: adminUser.id,
       updatedAt: new Date(),
       tags: [],
@@ -863,15 +852,12 @@ export async function POST(req) {
 
     const newGroup = await Group.create(newGroupData);
 
-    // ✅ لازم نضيف الجروب التعويضي الجديد لـ academicInfo.groupIds بتاع
-    // الطالب — من غير الخطوة دي، أي استعلام بيجيب "طلاب الجروب" باستخدام
-    // Student.academicInfo.groupIds (زي شاشة الحضور وصفحة طلاب الجروب) مش
-    // هيلاقي الطالب خالص، رغم إنه موجود في Group.students بالفعل.
-    await Student.findByIdAndUpdate(studentId, {
-      $addToSet: { "academicInfo.groupIds": newGroup._id },
-    });
+    // ─── 10. ربط الجروب بكل الطلاب المختارين وتفعيله ──────────────────────
+    await Student.updateMany(
+      { _id: { $in: uniqueStudentIds } },
+      { $addToSet: { "academicInfo.groupIds": newGroup._id } },
+    );
 
-    // ─── 16. فعّل الجروب: توليد السيشن + حجز اللينك + إرسال الرسائل ───
     await Group.findByIdAndUpdate(newGroup._id, {
       $set: {
         status: "active",
@@ -889,31 +875,23 @@ export async function POST(req) {
         deliveryMode === "online" ? validatedLinkIds : [],
       );
     } catch (activationError) {
-      console.error(
-        "❌ [Make-up] Activation failed — rolling back:",
-        activationError,
-      );
+      console.error("❌ [Make-up] Activation failed — rolling back:", activationError);
 
-      // رجّع كل حاجة زي ما كانت عشان الأدمن يقدر يحاول تاني بنفس الاسم/السيشن
       await Session.deleteMany({ groupId: newGroup._id });
       await Group.findByIdAndUpdate(newGroup._id, {
         $set: { isDeleted: true, status: "draft" },
       });
-      // ✅ نشيل الجروب اللي فشل من academicInfo.groupIds بتاع الطالب برضو
-      await Student.findByIdAndUpdate(studentId, {
-        $pull: { "academicInfo.groupIds": newGroup._id },
-      });
+      await Student.updateMany(
+        { _id: { $in: uniqueStudentIds } },
+        { $pull: { "academicInfo.groupIds": newGroup._id } },
+      );
 
       return NextResponse.json(
-        {
-          success: false,
-          error: `فشل توليد الحصة التعويضية: ${activationError.message}`,
-        },
+        { success: false, error: `فشل توليد الحصة التعويضية: ${activationError.message}` },
         { status: 500 },
       );
     }
 
-    // ─── 17. رجّع التفاصيل ─────────────────────────────────────────────
     const populatedGroup = await Group.findById(newGroup._id)
       .populate("courseId", "title level")
       .populate("instructors.userId", "name email")
@@ -924,34 +902,41 @@ export async function POST(req) {
       success: false,
       reason: "not_triggered",
       results: {},
+      perStudent: [],
+      summary: { totalStudents: uniqueStudentIds.length },
     };
 
     console.log(
-      `✅ [Make-up] Group created & activated: ${newGroup.code} for student ${student.personalInfo?.fullName} (${deliveryMode}, ${resolvedGroupType})${isAdultStudent ? " [ADULT — no guardian]" : ""}`,
+      `✅ [Make-up] Group created & activated: ${newGroup.code} for ${students.length} student(s) (${deliveryMode}, ${resolvedGroupType})`,
     );
+
+    const formattedSelectedStudents = students.map(formatStudentRecord);
 
     return NextResponse.json(
       {
         success: true,
         message: "تم إنشاء الحصة التعويضية وتفعيلها بنجاح",
-        isAdult: isAdultStudent,
+        isAdult: allAdults,
+        isGroupMakeup: students.length > 1,
         notifications: {
           success: notifications.success,
           reason: notifications.reason || null,
-          isAdult: isAdultStudent,
+          isAdult: allAdults,
           results: notifications.results || {},
+          perStudent: notifications.perStudent || [],
+          summary: notifications.summary || null,
         },
         data: {
-          isAdult: isAdultStudent,
+          isAdult: allAdults,
           group: {
             _id: populatedGroup._id,
             name: populatedGroup.name,
             code: populatedGroup.code,
             status: populatedGroup.status,
             isMakeupGroup: true,
-            // ✅ نرجّع النوع الفعلي المتخزّن
             groupType: populatedGroup.groupType || resolvedGroupType,
             deliveryMode: populatedGroup.deliveryMode,
+            studentsCount: students.length,
             course: populatedGroup.courseId,
             instructors: (populatedGroup.instructors || []).map((i) => ({
               _id: i.userId?._id || i.userId,
@@ -959,17 +944,11 @@ export async function POST(req) {
               email: i.userId?.email || "",
             })),
             schedule: populatedGroup.schedule,
-            selectedLinkIds:
-              populatedGroup.metadata?.selectedLinkIds || [],
+            selectedLinkIds: populatedGroup.metadata?.selectedLinkIds || [],
             sessionsGenerated: activation.sessionsGenerated,
           },
-          student: {
-            _id: student._id,
-            name: student.personalInfo?.fullName || "",
-            enrollmentNumber: student.enrollmentNumber || "",
-            studentType: student.studentType || "kids",
-            isAdult: isAdultStudent,
-          },
+          student: formattedSelectedStudents[0],
+          students: formattedSelectedStudents,
           originalSession: {
             _id: originalSession._id,
             title: originalSession.title,
@@ -987,8 +966,7 @@ export async function POST(req) {
       {
         success: false,
         error: error.message || "Failed to create make-up group",
-        details:
-          process.env.NODE_ENV === "development" ? error.stack : undefined,
+        details: process.env.NODE_ENV === "development" ? error.stack : undefined,
       },
       { status: 500 },
     );

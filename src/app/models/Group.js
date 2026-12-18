@@ -139,6 +139,12 @@ const groupSchema = new mongoose.Schema(
         ref: "Student",
         default: null,
       },
+      studentIds: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Student",
+        },
+      ],
       originalSessionId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Session",
