@@ -16,13 +16,13 @@ import {
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 
-interface LanguageType {
-  value: string;
+export interface LanguageType {
+  value?: string;
   en: string;
   ar: string;
 }
 
-interface CurriculumStage {
+export interface CurriculumStage {
   _id?: string;
   age_range: any;
   title_en: string;
@@ -35,7 +35,8 @@ interface CurriculumStage {
   description_en: string;
   description_ar: string;
   order_index: number;
-  age_category_id?: string;
+  age_category_id?: { _id?: string } | string;
+  category_id?: { _id?: string } | string | null;
   media_url?: string;
   difficulty_level?: string;
 }

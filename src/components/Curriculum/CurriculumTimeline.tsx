@@ -18,7 +18,10 @@ import {
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useLocale } from "@/app/context/LocaleContext";
-import StageModal from "./StageModal";
+import StageModal, {
+  type CurriculumStage,
+  type LanguageType,
+} from "./StageModal";
 import PlatformIcon from "./PlatformIcon";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -46,31 +49,6 @@ interface CurriculumCategory {
   cover_image?: string;
   color?: string;
   order?: number;
-}
-
-interface LanguageType {
-  value?: string;
-  en: string;
-  ar: string;
-}
-
-interface CurriculumStage {
-  _id: string;
-  age_range: AgeRange | string;
-  title_en: string;
-  title_ar: string;
-  platform: string;
-  language_type: LanguageType | string;
-  duration: string;
-  lessons_count: number;
-  projects_count: number;
-  description_en: string;
-  description_ar: string;
-  order_index: number;
-  age_category_id?: { _id?: string } | string;
-  category_id?: { _id?: string } | string | null;
-  media_url?: string;
-  difficulty_level?: string;
 }
 
 interface InitialData {
