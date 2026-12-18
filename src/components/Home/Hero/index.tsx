@@ -167,7 +167,7 @@ const Hero = ({ initialContent = null }: { initialContent?: SiteContent | null }
   const secondSrc = content ? getImageSrc(content.secondImageUrl, "/images/hero/maria.png") : "";
 
   return (
-    <section className="dark:bg-darkmode pt-40 md:pt-22">
+    <section className="dark:bg-darkmode pt-32 md:pt-36 pb-14">
       <div className="container">
         <div className="grid lg:grid-cols-12 grid-cols-1 items-center gap-30">
           <div className="col-span-6">
@@ -244,7 +244,7 @@ const Hero = ({ initialContent = null }: { initialContent?: SiteContent | null }
                 className="btn_outline btn-2 hover-outline-slide-down group"
               >
                 <span className="!flex !items-center gap-14">
-                  <i className="bg-[url('/images/hero/calander.svg')] bg-no-repeat bg-contain w-6 h-6 inline-block group-hover:bg-[url('/images/hero/calander-hover-white.svg')] filter brightness-0"></i>
+                  <i className="bg-[url('/images/hero/calander.svg')] bg-no-repeat bg-contain w-6 h-6 inline-block group-hover:bg-[url('/images/hero/calander-hover-white.svg')] filter brightness-0 dark:invert"></i>
                   {t("hero.watchDemo")}
                 </span>
               </button>
@@ -285,7 +285,7 @@ const Hero = ({ initialContent = null }: { initialContent?: SiteContent | null }
                     className={`
                       bg-primary rounded-2xl shadow-lg
                       py-3 px-4
-                      absolute top-4 z-50
+                      absolute top-6 z-10
                       transform transition-all duration-300
                       hover:scale-105 hover:shadow-xl
                       ${isRTL ? "right-0 translate-x-1/3" : "left-0 -translate-x-1/3"}
@@ -320,7 +320,7 @@ const Hero = ({ initialContent = null }: { initialContent?: SiteContent | null }
                     className={`
                       bg-secondary rounded-2xl shadow-lg
                       py-3 px-4
-                      absolute top-36 z-50
+                      absolute top-36 z-10
                       transform transition-all duration-300
                       hover:scale-105 hover:shadow-xl
                       ${isRTL ? "left-0 -translate-x-1/3" : "right-0 translate-x-1/3"}

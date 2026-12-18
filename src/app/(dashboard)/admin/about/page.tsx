@@ -6,21 +6,18 @@ import {
   Save,
   Plus,
   Trash2,
-  Globe,
-  Sparkles,
   BookOpen,
   BarChart3,
   Compass,
   Flag,
   Megaphone,
   ExternalLink,
-  Eye,
   RotateCcw,
-  ArrowUpRight,
-  CheckCircle2,
-  Target,
-  Rocket,
-  Layers,
+  LayoutTemplate,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import type { AboutContent, AboutLocale } from "@/components/About/aboutContent";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -28,14 +25,30 @@ import { useLocale } from "@/app/context/LocaleContext";
 
 type TabId = "hero" | "story" | "stats" | "principles" | "journey" | "cta";
 
+function isValidAboutData(d: unknown): d is Record<AboutLocale, AboutContent> {
+  if (!d || typeof d !== "object") return false;
+  const obj = d as Record<string, unknown>;
+  return !!obj.ar && !!obj.en;
+}
+
+function moveItem<T>(arr: T[], index: number, delta: -1 | 1): T[] {
+  const target = index + delta;
+  if (target < 0 || target >= arr.length) return arr;
+  const next = [...arr];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
 export default function AdminAboutPage() {
   const { t } = useI18n();
   const { locale } = useLocale();
   const isUiAr = locale === "ar";
+
   const [data, setData] = useState<Record<AboutLocale, AboutContent> | null>(null);
   const [snapshot, setSnapshot] = useState<string>("");
   const [lang, setLang] = useState<AboutLocale>("ar");
   const [tab, setTab] = useState<TabId>("hero");
+  const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -44,7 +57,7 @@ export default function AdminAboutPage() {
     try {
       const res = await fetch("/api/about", { cache: "no-store" });
       const json = await res.json();
-      if (json.success && resDataOk(json.data)) {
+      if (json.success && isValidAboutData(json.data)) {
         setData(json.data);
         setSnapshot(JSON.stringify(json.data));
       } else {
@@ -79,12 +92,9 @@ export default function AdminAboutPage() {
       });
       const json = await res.json();
       if (json.success) {
-        if (json.data) {
-          setData(json.data);
-          setSnapshot(JSON.stringify(json.data));
-        } else {
-          setSnapshot(JSON.stringify(data));
-        }
+        const saved = json.data && isValidAboutData(json.data) ? json.data : data;
+        setData(saved);
+        setSnapshot(JSON.stringify(saved));
         toast.success(t("cms.common.savedSuccess"));
       } else {
         toast.error(json.message || t("cms.common.saveError"));
@@ -100,7 +110,7 @@ export default function AdminAboutPage() {
     if (!snapshot) return;
     try {
       setData(JSON.parse(snapshot));
-      toast.success(isUiAr ? "تم التراجع عن التعديلات غير المحفوظة" : "Unsaved changes reverted");
+      toast.success(isUiAr ? "تم التراجع عن التعديلات" : "Changes discarded");
     } catch {
       // ignore
     }
@@ -108,16 +118,11 @@ export default function AdminAboutPage() {
 
   if (loading || !data) {
     return (
-      <div className="space-y-5 animate-pulse">
-        <div className="h-36 rounded-3xl bg-slate-200/80 dark:bg-darklight" />
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-16 rounded-2xl bg-slate-200/80 dark:bg-darklight" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="h-[460px] rounded-3xl bg-slate-200/80 dark:bg-darklight lg:col-span-7" />
-          <div className="h-[460px] rounded-3xl bg-slate-200/80 dark:bg-darklight lg:col-span-5" />
+      <div className="space-y-4 animate-pulse">
+        <div className="h-20 rounded-xl bg-slate-200/70 dark:bg-darklight" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr]">
+          <div className="h-72 rounded-xl bg-slate-200/70 dark:bg-darklight" />
+          <div className="h-96 rounded-xl bg-slate-200/70 dark:bg-darklight" />
         </div>
       </div>
     );
@@ -126,370 +131,343 @@ export default function AdminAboutPage() {
   const c = data[lang];
   const isDirty = snapshot !== "" && JSON.stringify(data) !== snapshot;
 
-  const TABS: {
+  const sections: {
     id: TabId;
     label: string;
-    icon: typeof Sparkles;
+    icon: typeof LayoutTemplate;
     count?: number;
-    accent: string;
   }[] = [
-    { id: "hero", label: t("cms.about.tabs.hero"), icon: Sparkles, accent: "#ff6700" },
+    { id: "hero", label: t("cms.about.tabs.hero"), icon: LayoutTemplate },
     {
       id: "story",
       label: t("cms.about.tabs.story"),
       icon: BookOpen,
       count: c.story.segments.length,
-      accent: "#007a8a",
     },
     {
       id: "stats",
       label: t("cms.about.tabs.stats"),
       icon: BarChart3,
       count: c.stats.items.length,
-      accent: "#feaf00",
     },
     {
       id: "principles",
       label: t("cms.about.tabs.principles"),
       icon: Compass,
       count: c.principles.items.length,
-      accent: "#10b981",
     },
     {
       id: "journey",
       label: t("cms.about.tabs.journey"),
       icon: Flag,
       count: c.journey.items.length,
-      accent: "#ff6437",
     },
-    { id: "cta", label: t("cms.about.tabs.cta"), icon: Megaphone, accent: "#ff6700" },
+    { id: "cta", label: t("cms.about.tabs.cta"), icon: Megaphone },
   ];
 
   const inputCls =
-    "w-full rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-2.5 text-sm text-MidnightNavyText outline-none transition placeholder:text-slate-400 focus:border-[#ff6700] focus:bg-white focus:ring-2 focus:ring-[#ff6700]/20 dark:border-dark_border dark:bg-darkmode dark:text-white dark:focus:bg-dark_input";
-
-  const cardLabelCls = "mb-1.5 block text-xs font-extrabold text-[#004d59] dark:text-slate-200";
+    "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-MidnightNavyText outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-dark_border dark:bg-darkmode dark:text-white";
+  const fieldLabelCls =
+    "mb-1.5 block text-xs font-semibold text-slate-600 dark:text-darkmuted";
+  const rowCardCls =
+    "rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-dark_border dark:bg-darkmode/70";
+  const iconBtnCls =
+    "rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-MidnightNavyText disabled:opacity-30 dark:hover:bg-dark_input dark:hover:text-white";
 
   return (
-    <div className="space-y-6">
-      {/* ═══ Hero Studio Command Header ═══ */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-[#004d59] via-[#003b46] to-[#002a33] p-6 text-white shadow-xl dark:border-dark_border sm:p-7">
-        <div className="pointer-events-none absolute -end-20 -top-20 h-64 w-64 rounded-full bg-[#ff6700]/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 start-10 h-56 w-56 rounded-full bg-[#feaf00]/15 blur-3xl" />
-
-        <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-[#feaf00] backdrop-blur-sm">
-                <Layers className="h-3.5 w-3.5" />
-                About Studio CMS
-              </span>
-              {isDirty ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6700]/25 px-3 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-[#ff6700]/50">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#feaf00]" />
-                  {isUiAr ? "تعديلات غير محفوظة" : "Unsaved changes"}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-400/30">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {isUiAr ? "متزامن مع الموقع" : "Synced live"}
-                </span>
-              )}
-            </div>
-
-            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+    <div className="space-y-5">
+      {/* ─── Clean Top Bar ──────────────────────────────────────────────────── */}
+      <header className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm dark:border-dark_border dark:bg-darklight lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold text-MidnightNavyText dark:text-white">
               {t("cms.about.title")}
             </h1>
-            <p className="max-w-2xl text-xs leading-relaxed text-white/75 sm:text-sm">
-              {t("cms.about.subtitle")}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Editing Locale Switcher */}
-            <div className="flex items-center gap-1 rounded-2xl border border-white/15 bg-white/10 p-1 backdrop-blur-md">
-              <button
-                type="button"
-                onClick={() => setLang("ar")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  lang === "ar"
-                    ? "bg-gradient-to-l from-[#ff6700] to-[#ff6437] text-white shadow-md shadow-[#ff6700]/30"
-                    : "text-white/75 hover:text-white"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" />
-                العربية
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang("en")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
-                  lang === "en"
-                    ? "bg-gradient-to-l from-[#ff6700] to-[#ff6437] text-white shadow-md shadow-[#ff6700]/30"
-                    : "text-white/75 hover:text-white"
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" />
-                English
-              </button>
-            </div>
-
-            <a
-              href="/about"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white backdrop-blur-md transition hover:bg-white/20"
-            >
-              <ExternalLink className="h-4 w-4 text-[#feaf00]" />
-              {t("cms.common.viewPage")}
-            </a>
-
             {isDirty && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white/85 backdrop-blur-md transition hover:bg-rose-500/70 hover:text-white"
-                title={isUiAr ? "تراجع" : "Revert"}
-              >
-                <RotateCcw className="h-4 w-4" />
-                {isUiAr ? "تراجع" : "Revert"}
-              </button>
+              <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20">
+                {isUiAr ? "غير محفوظ" : "Unsaved"}
+              </span>
             )}
-
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-6 py-2.5 text-xs font-black text-white shadow-lg shadow-[#ff6700]/30 transition hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-60 sm:text-sm"
-            >
-              <Save className="h-4 w-4" />
-              {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
-            </button>
           </div>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-darkmuted">
+            {t("cms.about.subtitle")}
+          </p>
         </div>
 
-        {/* Summary KPI Chips */}
-        <div className="relative mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-5 sm:grid-cols-4">
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-            <span className="text-xs font-semibold text-white/75">{t("cms.about.segments")}</span>
-            <strong className="text-lg font-black tabular-nums text-[#feaf00]">
-              {c.story.segments.length}
-            </strong>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Document Language Segmented Switch */}
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-dark_border dark:bg-darkmode">
+            {(["ar", "en"] as AboutLocale[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  lang === code
+                    ? "bg-white text-MidnightNavyText shadow-sm dark:bg-darklight dark:text-white"
+                    : "text-slate-500 hover:text-MidnightNavyText dark:text-darkmuted dark:hover:text-white"
+                }`}
+              >
+                {code === "ar" ? "العربية" : "English"}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-            <span className="text-xs font-semibold text-white/75">{t("cms.about.tabs.stats")}</span>
-            <strong className="text-lg font-black tabular-nums text-emerald-300">
-              {c.stats.items.length}
-            </strong>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-            <span className="text-xs font-semibold text-white/75">{t("cms.about.tabs.principles")}</span>
-            <strong className="text-lg font-black tabular-nums text-white">
-              {c.principles.items.length}
-            </strong>
-          </div>
-          <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-            <span className="text-xs font-semibold text-white/75">{t("cms.about.tabs.journey")}</span>
-            <strong className="text-lg font-black tabular-nums text-[#ff6437]">
-              {c.journey.items.length}
-            </strong>
-          </div>
-        </div>
-      </section>
 
-      {/* ═══ Section Selector Cards ═══ */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        {TABS.map((item) => {
-          const IconComp = item.icon;
-          const active = tab === item.id;
-          return (
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+              showPreview
+                ? "border-primary/40 bg-primary/5 text-primary"
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-dark_border dark:bg-darkmode dark:text-darkmuted"
+            }`}
+          >
+            {showPreview ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            {isUiAr ? (showPreview ? "إخفاء المعاينة" : "معاينة") : showPreview ? "Hide Preview" : "Preview"}
+          </button>
+
+          <a
+            href="/about"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-MidnightNavyText dark:border-dark_border dark:bg-darkmode dark:text-darkmuted dark:hover:text-white"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            {t("cms.common.viewPage")}
+          </a>
+
+          {isDirty && (
             <button
-              key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
-              className={`group relative flex items-center justify-between gap-2 overflow-hidden rounded-2xl border p-3.5 text-start transition-all duration-200 ${
-                active
-                  ? "border-[#ff6700] bg-gradient-to-br from-[#ff6700] to-[#ff6437] text-white shadow-lg shadow-[#ff6700]/25"
-                  : "border-slate-200/80 bg-white text-MidnightNavyText hover:-translate-y-0.5 hover:border-[#ff6700]/40 hover:shadow-md dark:border-dark_border dark:bg-darklight dark:text-white"
-              }`}
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-dark_border dark:bg-darkmode dark:text-darkmuted"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-[#004d59] group-hover:bg-[#ff6700]/10 group-hover:text-[#ff6700] dark:bg-darkmode dark:text-teal-300"
-                  }`}
-                >
-                  <IconComp className="h-4 w-4" />
-                </span>
-                <span className="truncate text-xs font-extrabold">{item.label}</span>
-              </div>
-              {item.count !== undefined && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-600 dark:bg-darkmode dark:text-darkmuted"
-                  }`}
-                >
-                  {item.count}
-                </span>
-              )}
+              <RotateCcw className="h-3.5 w-3.5" />
+              {isUiAr ? "تراجع" : "Discard"}
             </button>
-          );
-        })}
-      </div>
-
-      {/* ═══ Split-Pane Studio: Editor (7 cols) + Live Preview (5 cols) ═══ */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Editor Pane */}
-        <div
-          dir={lang === "ar" ? "rtl" : "ltr"}
-          className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darklight sm:p-6 xl:col-span-7"
-        >
-          {tab === "hero" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.hero")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className={cardLabelCls}>{t("cms.about.hat")}</label>
-                  <input
-                    value={c.hero.hat}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, hero: { ...p.hero, hat: e.target.value } }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className={cardLabelCls}>{t("cms.about.bubble")}</label>
-                  <input
-                    value={c.hero.bubble}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, hero: { ...p.hero, bubble: e.target.value } }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={cardLabelCls}>{t("cms.about.lines")}</label>
-                <textarea
-                  rows={3}
-                  value={c.hero.lines.join("\n")}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      hero: { ...p.hero, lines: e.target.value.split("\n") },
-                    }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-
-              <div>
-                <label className={cardLabelCls}>{t("cms.about.subtitleField")}</label>
-                <textarea
-                  rows={3}
-                  value={c.hero.subtitle}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({ ...p, hero: { ...p.hero, subtitle: e.target.value } }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-dark_border dark:bg-darkmode md:grid-cols-2">
-                <div>
-                  <label className={cardLabelCls}>{t("cms.about.ctaLabel")}</label>
-                  <input
-                    value={c.hero.primaryCta.label}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({
-                        ...p,
-                        hero: {
-                          ...p.hero,
-                          primaryCta: { ...p.hero.primaryCta, label: e.target.value },
-                        },
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className={cardLabelCls}>{t("cms.about.ctaHref")}</label>
-                  <input
-                    value={c.hero.primaryCta.href}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({
-                        ...p,
-                        hero: {
-                          ...p.hero,
-                          primaryCta: { ...p.hero.primaryCta, href: e.target.value },
-                        },
-                      }))
-                    }
-                    dir="ltr"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-            </div>
           )}
 
-          {tab === "story" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.story")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary/90 disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
+          </button>
+        </div>
+      </header>
 
-              <div>
-                <label className={cardLabelCls}>{t("cms.about.storyTitle")}</label>
-                <input
-                  value={c.story.title}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({ ...p, story: { ...p.story, title: e.target.value } }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#004d59] dark:text-white">
-                    {t("cms.about.segments")} ({c.story.segments.length})
+      {/* ─── Clean Sidebar Navigation + Editor Canvas ────────────────────────── */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_1fr]">
+        {/* Section Rail */}
+        <aside className="h-fit rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-dark_border dark:bg-darklight">
+          <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-darksubtle">
+            {isUiAr ? "أقسام الصفحة" : "Page Sections"}
+          </p>
+          <nav className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+            {sections.map((sec) => {
+              const Icon = sec.icon;
+              const active = tab === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => setTab(sec.id)}
+                  className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-start text-xs font-semibold transition ${
+                    active
+                      ? "bg-primary/10 text-primary"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-MidnightNavyText dark:text-darkmuted dark:hover:bg-darkmode dark:hover:text-white"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{sec.label}</span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
+                  {sec.count !== undefined && (
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        active
+                          ? "bg-primary/15 text-primary"
+                          : "bg-slate-100 text-slate-500 dark:bg-darkmode dark:text-darksubtle"
+                      }`}
+                    >
+                      {sec.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Main Workspace (Form + Optional Preview) */}
+        <div
+          className={`grid grid-cols-1 gap-5 ${
+            showPreview ? "xl:grid-cols-12" : ""
+          }`}
+        >
+          {/* Form Card */}
+          <div
+            dir={lang === "ar" ? "rtl" : "ltr"}
+            className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darklight sm:p-6 ${
+              showPreview ? "xl:col-span-7" : ""
+            }`}
+          >
+            {/* Section Title Header */}
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3.5 dark:border-dark_border">
+              <h2 className="text-base font-bold text-MidnightNavyText dark:text-white">
+                {sections.find((s) => s.id === tab)?.label}
+              </h2>
+              <span className="text-xs font-medium text-slate-400">
+                {lang === "ar" ? "المحتوى العربي" : "English Content"}
+              </span>
+            </div>
+
+            {tab === "hero" && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label className={fieldLabelCls}>{t("cms.about.hat")}</label>
+                    <input
+                      value={c.hero.hat}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          hero: { ...p.hero, hat: e.target.value },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={fieldLabelCls}>{t("cms.about.bubble")}</label>
+                    <input
+                      value={c.hero.bubble}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          hero: { ...p.hero, bubble: e.target.value },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={fieldLabelCls}>{t("cms.about.lines")}</label>
+                  <textarea
+                    rows={3}
+                    value={c.hero.lines.join("\n")}
+                    onChange={(e) =>
                       updateCurrent((p) => ({
                         ...p,
-                        story: {
-                          ...p.story,
-                          segments: [...p.story.segments, { text: "", mark: false }],
-                        },
+                        hero: { ...p.hero, lines: e.target.value.split("\n") },
                       }))
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-[#ff6700]/20"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> {t("cms.about.addSegment")}
-                  </button>
+                    className={inputCls}
+                  />
+                </div>
+
+                <div>
+                  <label className={fieldLabelCls}>{t("cms.about.subtitleField")}</label>
+                  <textarea
+                    rows={3}
+                    value={c.hero.subtitle}
+                    onChange={(e) =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        hero: { ...p.hero, subtitle: e.target.value },
+                      }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 dark:border-dark_border md:grid-cols-2">
+                  <div>
+                    <label className={fieldLabelCls}>{t("cms.about.ctaLabel")}</label>
+                    <input
+                      value={c.hero.primaryCta.label}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          hero: {
+                            ...p.hero,
+                            primaryCta: { ...p.hero.primaryCta, label: e.target.value },
+                          },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={fieldLabelCls}>{t("cms.about.ctaHref")}</label>
+                    <input
+                      value={c.hero.primaryCta.href}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          hero: {
+                            ...p.hero,
+                            primaryCta: { ...p.hero.primaryCta, href: e.target.value },
+                          },
+                        }))
+                      }
+                      dir="ltr"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === "story" && (
+              <div className="space-y-5">
+                <div>
+                  <label className={fieldLabelCls}>{t("cms.about.storyTitle")}</label>
+                  <input
+                    value={c.story.title}
+                    onChange={(e) =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        story: { ...p.story, title: e.target.value },
+                      }))
+                    }
+                    className={inputCls}
+                  />
                 </div>
 
                 <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className={fieldLabelCls + " mb-0"}>
+                      {t("cms.about.segments")} ({c.story.segments.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          story: {
+                            ...p.story,
+                            segments: [...p.story.segments, { text: "", mark: false }],
+                          },
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> {t("cms.about.addSegment")}
+                    </button>
+                  </div>
+
                   {c.story.segments.map((seg, i) => (
                     <div
                       key={i}
-                      className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-dark_border dark:bg-darkmode sm:flex-nowrap"
+                      className={`${rowCardCls} flex flex-wrap items-center gap-2 sm:flex-nowrap`}
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#004d59]/10 text-xs font-black text-[#004d59] dark:bg-teal-400/10 dark:text-teal-300">
+                      <span className="w-5 text-center text-xs font-bold text-slate-400 tabular-nums">
                         {i + 1}
                       </span>
                       <input
@@ -503,7 +481,7 @@ export default function AdminAboutPage() {
                         }
                         className={inputCls}
                       />
-                      <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-MidnightNavyText dark:border-dark_border dark:bg-darklight dark:text-white">
+                      <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-MidnightNavyText dark:border-dark_border dark:bg-darklight dark:text-white">
                         <input
                           type="checkbox"
                           checked={!!seg.mark}
@@ -514,22 +492,218 @@ export default function AdminAboutPage() {
                               return { ...p, story: { ...p.story, segments: segs } };
                             })
                           }
-                          className="accent-[#ff6700]"
+                          className="accent-primary"
                         />
                         {t("cms.about.highlight")}
                       </label>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={i === 0}
+                          onClick={() =>
+                            updateCurrent((p) => ({
+                              ...p,
+                              story: {
+                                ...p.story,
+                                segments: moveItem(p.story.segments, i, -1),
+                              },
+                            }))
+                          }
+                          className={iconBtnCls}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={i === c.story.segments.length - 1}
+                          onClick={() =>
+                            updateCurrent((p) => ({
+                              ...p,
+                              story: {
+                                ...p.story,
+                                segments: moveItem(p.story.segments, i, 1),
+                              },
+                            }))
+                          }
+                          className={iconBtnCls}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCurrent((p) => ({
+                              ...p,
+                              story: {
+                                ...p.story,
+                                segments: p.story.segments.filter((_, idx) => idx !== i),
+                              },
+                            }))
+                          }
+                          className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 dark:border-dark_border md:grid-cols-2">
+                  <div className={rowCardCls + " space-y-2.5"}>
+                    <span className="text-xs font-bold text-primary">
+                      {t("cms.about.mission")}
+                    </span>
+                    <input
+                      value={c.story.mission.title}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          story: {
+                            ...p.story,
+                            mission: { ...p.story.mission, title: e.target.value },
+                          },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      value={c.story.mission.text}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          story: {
+                            ...p.story,
+                            mission: { ...p.story.mission, text: e.target.value },
+                          },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div className={rowCardCls + " space-y-2.5"}>
+                    <span className="text-xs font-bold text-secondary dark:text-teal-300">
+                      {t("cms.about.vision")}
+                    </span>
+                    <input
+                      value={c.story.vision.title}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          story: {
+                            ...p.story,
+                            vision: { ...p.story.vision, title: e.target.value },
+                          },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                    <textarea
+                      rows={3}
+                      value={c.story.vision.text}
+                      onChange={(e) =>
+                        updateCurrent((p) => ({
+                          ...p,
+                          story: {
+                            ...p.story,
+                            vision: { ...p.story.vision, text: e.target.value },
+                          },
+                        }))
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === "stats" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <input
+                    value={c.stats.title}
+                    onChange={(e) =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        stats: { ...p.stats, title: e.target.value },
+                      }))
+                    }
+                    className={`${inputCls} max-w-sm font-semibold`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        stats: {
+                          ...p.stats,
+                          items: [...p.stats.items, { value: 0, suffix: "+", label: "" }],
+                        },
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> {t("cms.about.addStat")}
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {c.stats.items.map((st, i) => (
+                    <div
+                      key={i}
+                      className={`${rowCardCls} grid grid-cols-1 items-center gap-2.5 sm:grid-cols-[24px_100px_76px_1fr_auto]`}
+                    >
+                      <span className="hidden text-center text-xs font-bold text-slate-400 sm:block">
+                        {i + 1}
+                      </span>
+                      <input
+                        type="number"
+                        value={st.value}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.stats.items];
+                            items[i] = { ...items[i], value: Number(e.target.value) };
+                            return { ...p, stats: { ...p.stats, items } };
+                          })
+                        }
+                        className={`${inputCls} font-bold text-primary tabular-nums`}
+                      />
+                      <input
+                        value={st.suffix}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.stats.items];
+                            items[i] = { ...items[i], suffix: e.target.value };
+                            return { ...p, stats: { ...p.stats, items } };
+                          })
+                        }
+                        className={`${inputCls} text-center font-semibold`}
+                      />
+                      <input
+                        value={st.label}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.stats.items];
+                            items[i] = { ...items[i], label: e.target.value };
+                            return { ...p, stats: { ...p.stats, items } };
+                          })
+                        }
+                        className={inputCls}
+                      />
                       <button
                         type="button"
                         onClick={() =>
                           updateCurrent((p) => ({
                             ...p,
-                            story: {
-                              ...p.story,
-                              segments: p.story.segments.filter((_, idx) => idx !== i),
+                            stats: {
+                              ...p.stats,
+                              items: p.stats.items.filter((_, idx) => idx !== i),
                             },
                           }))
                         }
-                        className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-500/10"
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -537,597 +711,364 @@ export default function AdminAboutPage() {
                   ))}
                 </div>
               </div>
+            )}
 
-              <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
-                <div className="space-y-2.5 rounded-2xl border border-[#ff6700]/20 bg-[#fff8f0]/60 p-4 dark:border-dark_border dark:bg-darkmode">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#ff6700]">
-                    <Target className="h-4 w-4" />
-                    {t("cms.about.mission")}
-                  </span>
+            {tab === "principles" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <input
-                    value={c.story.mission.title}
+                    value={c.principles.title}
                     onChange={(e) =>
                       updateCurrent((p) => ({
                         ...p,
-                        story: { ...p.story, mission: { ...p.story.mission, title: e.target.value } },
+                        principles: { ...p.principles, title: e.target.value },
                       }))
                     }
-                    className={inputCls}
+                    className={`${inputCls} max-w-sm font-semibold`}
                   />
-                  <textarea
-                    rows={3}
-                    value={c.story.mission.text}
-                    onChange={(e) =>
+                  <button
+                    type="button"
+                    onClick={() =>
                       updateCurrent((p) => ({
                         ...p,
-                        story: { ...p.story, mission: { ...p.story.mission, text: e.target.value } },
+                        principles: {
+                          ...p.principles,
+                          items: [...p.principles.items, { title: "", text: "" }],
+                        },
                       }))
                     }
-                    className={inputCls}
-                  />
+                    className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> {t("cms.about.addPrinciple")}
+                  </button>
                 </div>
 
-                <div className="space-y-2.5 rounded-2xl border border-[#004d59]/20 bg-[#004d59]/[0.03] p-4 dark:border-dark_border dark:bg-darkmode">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#004d59] dark:text-teal-300">
-                    <Rocket className="h-4 w-4" />
-                    {t("cms.about.vision")}
-                  </span>
-                  <input
-                    value={c.story.vision.title}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({
-                        ...p,
-                        story: { ...p.story, vision: { ...p.story.vision, title: e.target.value } },
-                      }))
-                    }
-                    className={inputCls}
-                  />
-                  <textarea
-                    rows={3}
-                    value={c.story.vision.text}
-                    onChange={(e) =>
-                      updateCurrent((p) => ({
-                        ...p,
-                        story: { ...p.story, vision: { ...p.story.vision, text: e.target.value } },
-                      }))
-                    }
-                    className={inputCls}
-                  />
+                <div className="space-y-2.5">
+                  {c.principles.items.map((item, i) => (
+                    <div
+                      key={i}
+                      className={`${rowCardCls} grid grid-cols-1 items-start gap-2.5 md:grid-cols-[24px_1fr_1.6fr_auto]`}
+                    >
+                      <span className="hidden pt-2 text-center text-xs font-bold text-slate-400 md:block">
+                        {i + 1}
+                      </span>
+                      <input
+                        value={item.title}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.principles.items];
+                            items[i] = { ...items[i], title: e.target.value };
+                            return { ...p, principles: { ...p.principles, items } };
+                          })
+                        }
+                        className={`${inputCls} font-semibold`}
+                      />
+                      <textarea
+                        rows={2}
+                        value={item.text}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.principles.items];
+                            items[i] = { ...items[i], text: e.target.value };
+                            return { ...p, principles: { ...p.principles, items } };
+                          })
+                        }
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCurrent((p) => ({
+                            ...p,
+                            principles: {
+                              ...p.principles,
+                              items: p.principles.items.filter((_, idx) => idx !== i),
+                            },
+                          }))
+                        }
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {tab === "stats" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.stats")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <input
-                  value={c.stats.title}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({ ...p, stats: { ...p.stats, title: e.target.value } }))
-                  }
-                  className={`${inputCls} max-w-sm font-bold`}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      stats: {
-                        ...p.stats,
-                        items: [...p.stats.items, { value: 0, suffix: "+", label: "" }],
-                      },
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-[#ff6700]/20"
-                >
-                  <Plus className="h-3.5 w-3.5" /> {t("cms.about.addStat")}
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {c.stats.items.map((st, i) => (
-                  <div
-                    key={i}
-                    className="grid grid-cols-1 items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-dark_border dark:bg-darkmode sm:grid-cols-[100px_80px_1fr_auto]"
+            {tab === "journey" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <input
+                    value={c.journey.title}
+                    onChange={(e) =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        journey: { ...p.journey, title: e.target.value },
+                      }))
+                    }
+                    className={`${inputCls} max-w-sm font-semibold`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateCurrent((p) => ({
+                        ...p,
+                        journey: {
+                          ...p.journey,
+                          items: [...p.journey.items, { year: "", title: "", text: "" }],
+                        },
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90"
                   >
-                    <input
-                      type="number"
-                      value={st.value}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.stats.items];
-                          items[i] = { ...items[i], value: Number(e.target.value) };
-                          return { ...p, stats: { ...p.stats, items } };
-                        })
-                      }
-                      className={`${inputCls} font-black text-[#ff6700] tabular-nums`}
-                    />
-                    <input
-                      value={st.suffix}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.stats.items];
-                          items[i] = { ...items[i], suffix: e.target.value };
-                          return { ...p, stats: { ...p.stats, items } };
-                        })
-                      }
-                      className={`${inputCls} text-center font-bold`}
-                    />
-                    <input
-                      value={st.label}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.stats.items];
-                          items[i] = { ...items[i], label: e.target.value };
-                          return { ...p, stats: { ...p.stats, items } };
-                        })
-                      }
-                      className={inputCls}
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateCurrent((p) => ({
-                          ...p,
-                          stats: {
-                            ...p.stats,
-                            items: p.stats.items.filter((_, idx) => idx !== i),
-                          },
-                        }))
-                      }
-                      className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-500/10"
+                    <Plus className="h-3.5 w-3.5" /> {t("cms.about.addMilestone")}
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {c.journey.items.map((item, i) => (
+                    <div
+                      key={i}
+                      className={`${rowCardCls} grid grid-cols-1 items-start gap-2.5 md:grid-cols-[95px_1fr_1.6fr_auto]`}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                      <input
+                        value={item.year}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.journey.items];
+                            items[i] = { ...items[i], year: e.target.value };
+                            return { ...p, journey: { ...p.journey, items } };
+                          })
+                        }
+                        className={`${inputCls} text-center font-bold text-primary`}
+                      />
+                      <input
+                        value={item.title}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.journey.items];
+                            items[i] = { ...items[i], title: e.target.value };
+                            return { ...p, journey: { ...p.journey, items } };
+                          })
+                        }
+                        className={`${inputCls} font-semibold`}
+                      />
+                      <textarea
+                        rows={2}
+                        value={item.text}
+                        onChange={(e) =>
+                          updateCurrent((p) => {
+                            const items = [...p.journey.items];
+                            items[i] = { ...items[i], text: e.target.value };
+                            return { ...p, journey: { ...p.journey, items } };
+                          })
+                        }
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCurrent((p) => ({
+                            ...p,
+                            journey: {
+                              ...p.journey,
+                              items: p.journey.items.filter((_, idx) => idx !== i),
+                            },
+                          }))
+                        }
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {tab === "principles" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.principles")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <input
-                  value={c.principles.title}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      principles: { ...p.principles, title: e.target.value },
-                    }))
-                  }
-                  className={`${inputCls} max-w-sm font-bold`}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      principles: {
-                        ...p.principles,
-                        items: [...p.principles.items, { title: "", text: "" }],
-                      },
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-[#ff6700]/20"
-                >
-                  <Plus className="h-3.5 w-3.5" /> {t("cms.about.addPrinciple")}
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {c.principles.items.map((item, i) => (
-                  <div
-                    key={i}
-                    className="grid grid-cols-1 items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-dark_border dark:bg-darkmode md:grid-cols-[1fr_1.7fr_auto]"
-                  >
-                    <input
-                      value={item.title}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.principles.items];
-                          items[i] = { ...items[i], title: e.target.value };
-                          return { ...p, principles: { ...p.principles, items } };
-                        })
-                      }
-                      className={`${inputCls} font-bold`}
-                    />
-                    <textarea
-                      rows={2}
-                      value={item.text}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.principles.items];
-                          items[i] = { ...items[i], text: e.target.value };
-                          return { ...p, principles: { ...p.principles, items } };
-                        })
-                      }
-                      className={inputCls}
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateCurrent((p) => ({
-                          ...p,
-                          principles: {
-                            ...p.principles,
-                            items: p.principles.items.filter((_, idx) => idx !== i),
-                          },
-                        }))
-                      }
-                      className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-500/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "journey" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.journey")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <input
-                  value={c.journey.title}
-                  onChange={(e) =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      journey: { ...p.journey, title: e.target.value },
-                    }))
-                  }
-                  className={`${inputCls} max-w-sm font-bold`}
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateCurrent((p) => ({
-                      ...p,
-                      journey: {
-                        ...p.journey,
-                        items: [...p.journey.items, { year: "", title: "", text: "" }],
-                      },
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-[#ff6700]/20"
-                >
-                  <Plus className="h-3.5 w-3.5" /> {t("cms.about.addMilestone")}
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {c.journey.items.map((item, i) => (
-                  <div
-                    key={i}
-                    className="grid grid-cols-1 items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-dark_border dark:bg-darkmode md:grid-cols-[100px_1fr_1.6fr_auto]"
-                  >
-                    <input
-                      value={item.year}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.journey.items];
-                          items[i] = { ...items[i], year: e.target.value };
-                          return { ...p, journey: { ...p.journey, items } };
-                        })
-                      }
-                      className={`${inputCls} text-center font-black text-[#ff6700]`}
-                    />
-                    <input
-                      value={item.title}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.journey.items];
-                          items[i] = { ...items[i], title: e.target.value };
-                          return { ...p, journey: { ...p.journey, items } };
-                        })
-                      }
-                      className={`${inputCls} font-bold`}
-                    />
-                    <textarea
-                      rows={2}
-                      value={item.text}
-                      onChange={(e) =>
-                        updateCurrent((p) => {
-                          const items = [...p.journey.items];
-                          items[i] = { ...items[i], text: e.target.value };
-                          return { ...p, journey: { ...p.journey, items } };
-                        })
-                      }
-                      className={inputCls}
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateCurrent((p) => ({
-                          ...p,
-                          journey: {
-                            ...p.journey,
-                            items: p.journey.items.filter((_, idx) => idx !== i),
-                          },
-                        }))
-                      }
-                      className="rounded-xl p-2 text-rose-500 transition hover:bg-rose-500/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tab === "cta" && (
-            <div className="space-y-5">
-              <SectionHeading
-                title={t("cms.about.tabs.cta")}
-                badge={lang === "ar" ? "العربية" : "English"}
-              />
-
+            {tab === "cta" && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className={cardLabelCls}>{t("cms.about.hat")}</label>
+                  <label className={fieldLabelCls}>{t("cms.about.hat")}</label>
                   <input
                     value={c.cta.hat}
                     onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, cta: { ...p.cta, hat: e.target.value } }))
+                      updateCurrent((p) => ({
+                        ...p,
+                        cta: { ...p.cta, hat: e.target.value },
+                      }))
                     }
                     className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={cardLabelCls}>{t("cms.about.ctaLabel")}</label>
+                  <label className={fieldLabelCls}>{t("cms.about.ctaLabel")}</label>
                   <input
                     value={c.cta.title}
                     onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, cta: { ...p.cta, title: e.target.value } }))
+                      updateCurrent((p) => ({
+                        ...p,
+                        cta: { ...p.cta, title: e.target.value },
+                      }))
                     }
                     className={inputCls}
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className={cardLabelCls}>{t("cms.about.subtitleField")}</label>
+                  <label className={fieldLabelCls}>{t("cms.about.subtitleField")}</label>
                   <textarea
                     rows={3}
                     value={c.cta.text}
                     onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, cta: { ...p.cta, text: e.target.value } }))
+                      updateCurrent((p) => ({
+                        ...p,
+                        cta: { ...p.cta, text: e.target.value },
+                      }))
                     }
                     className={inputCls}
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className={cardLabelCls}>{t("cms.about.ctaHref")}</label>
+                  <label className={fieldLabelCls}>{t("cms.about.ctaHref")}</label>
                   <input
                     value={c.cta.href}
                     onChange={(e) =>
-                      updateCurrent((p) => ({ ...p, cta: { ...p.cta, href: e.target.value } }))
+                      updateCurrent((p) => ({
+                        ...p,
+                        cta: { ...p.cta, href: e.target.value },
+                      }))
                     }
                     dir="ltr"
                     className={inputCls}
                   />
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {/* Live Preview Pane */}
-        <aside className="xl:col-span-5">
-          <div className="sticky top-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-dark_border dark:bg-darklight">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-5 py-3.5 dark:border-dark_border dark:bg-darkmode">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6700]/10 text-[#ff6700]">
-                  <Eye className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-xs font-extrabold text-[#004d59] dark:text-white">
-                    {isUiAr ? "معاينة حية للقسم" : "Live Section Preview"}
-                  </p>
-                  <p className="text-[10px] text-slate-400">
-                    {lang === "ar" ? "النسخة العربية (RTL)" : "English version (LTR)"}
-                  </p>
+          {/* Optional Clean Preview Drawer */}
+          {showPreview && (
+            <aside className="xl:col-span-5">
+              <div
+                dir={lang === "ar" ? "rtl" : "ltr"}
+                className="sticky top-20 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darklight"
+              >
+                <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-dark_border">
+                  <span className="text-xs font-bold text-slate-500 dark:text-darkmuted">
+                    {isUiAr ? "معاينة القسم" : "Section Preview"}
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">/about</span>
                 </div>
-              </div>
-              <span className="rounded-full bg-[#004d59]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#004d59] dark:bg-teal-400/10 dark:text-teal-300">
-                /about
-              </span>
-            </div>
 
-            <div dir={lang === "ar" ? "rtl" : "ltr"} className="p-5">
-              {tab === "hero" && (
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#004d59] via-[#003b46] to-[#002a33] p-6 text-white">
-                  <div className="pointer-events-none absolute -end-10 -top-10 h-32 w-32 rounded-full bg-[#ff6700]/25 blur-2xl" />
-                  <div className="relative space-y-3">
+                {tab === "hero" && (
+                  <div className="space-y-3">
                     {c.hero.hat && (
-                      <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#feaf00]">
+                      <span className="inline-block rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-MidnightNavyText dark:bg-darkmode dark:text-darkmuted">
                         {c.hero.hat}
                       </span>
                     )}
-                    {c.hero.bubble && (
-                      <p className="inline-block rounded-2xl rounded-bs-none bg-[#ff6700] px-3 py-1 text-xs font-bold text-white ms-2">
-                        {c.hero.bubble}
-                      </p>
+                    <h3 className="text-lg font-extrabold text-MidnightNavyText dark:text-white">
+                      {c.hero.lines.join(" ")}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-darkmuted">
+                      {c.hero.subtitle}
+                    </p>
+                    {c.hero.primaryCta.label && (
+                      <span className="inline-block rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white">
+                        {c.hero.primaryCta.label}
+                      </span>
                     )}
-                    <h2 className="text-xl font-black leading-snug">
-                      {c.hero.lines.map((line, i) => (
-                        <span key={i} className={i === c.hero.lines.length - 1 ? "block text-[#feaf00]" : "block"}>
-                          {line}
+                  </div>
+                )}
+
+                {tab === "story" && (
+                  <div className="space-y-3">
+                    <h3 className="text-base font-bold text-MidnightNavyText dark:text-white">
+                      {c.story.title}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-darkmuted">
+                      {c.story.segments.map((seg, i) => (
+                        <span
+                          key={i}
+                          className={
+                            seg.mark ? "mx-1 font-bold text-primary underline" : "mx-0.5"
+                          }
+                        >
+                          {seg.text}
                         </span>
                       ))}
-                    </h2>
-                    <p className="text-xs leading-relaxed text-white/80">{c.hero.subtitle}</p>
-                    {c.hero.primaryCta.label && (
-                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-l from-[#ff6700] to-[#ff6437] px-4 py-2 text-xs font-extrabold text-white">
-                        {c.hero.primaryCta.label}
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </span>
-                    )}
+                    </p>
                   </div>
-                </div>
-              )}
+                )}
 
-              {tab === "story" && (
-                <div className="space-y-4">
-                  <h3 className="text-base font-black text-[#004d59] dark:text-white">
-                    {c.story.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-slate-600 dark:text-darkmuted">
-                    {c.story.segments.map((seg, i) => (
-                      <span
-                        key={i}
-                        className={
-                          seg.mark
-                            ? "mx-1 rounded-md bg-[#ff6700]/15 px-1.5 py-0.5 font-extrabold text-[#ff6700]"
-                            : "mx-0.5"
-                        }
-                      >
-                        {seg.text}
-                      </span>
-                    ))}
-                  </p>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-[#ff6700]/20 bg-[#fff8f0] p-3.5 dark:border-dark_border dark:bg-darkmode">
-                      <p className="text-xs font-extrabold text-[#ff6700]">{c.story.mission.title}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-darkmuted">
-                        {c.story.mission.text}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-[#004d59]/20 bg-[#004d59]/5 p-3.5 dark:border-dark_border dark:bg-darkmode">
-                      <p className="text-xs font-extrabold text-[#004d59] dark:text-teal-300">
-                        {c.story.vision.title}
-                      </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-darkmuted">
-                        {c.story.vision.text}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {tab === "stats" && (
-                <div className="space-y-4">
-                  <h3 className="text-base font-black text-[#004d59] dark:text-white">
-                    {c.stats.title}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
+                {tab === "stats" && (
+                  <div className="grid grid-cols-2 gap-2.5">
                     {c.stats.items.map((st, i) => (
                       <div
                         key={i}
-                        className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 text-center dark:border-dark_border dark:bg-darkmode"
+                        className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center dark:border-dark_border dark:bg-darkmode"
                       >
-                        <p className="text-2xl font-black tabular-nums text-[#ff6700]">
+                        <p className="text-lg font-bold text-primary tabular-nums">
                           {st.value}
                           {st.suffix}
                         </p>
-                        <p className="mt-1 text-xs font-bold text-[#004d59] dark:text-darkmuted">
+                        <p className="text-[11px] text-slate-500 dark:text-darkmuted">
                           {st.label}
                         </p>
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
 
-              {tab === "principles" && (
-                <div className="space-y-3">
-                  <h3 className="text-base font-black text-[#004d59] dark:text-white">
-                    {c.principles.title}
-                  </h3>
-                  <div className="space-y-2.5">
+                {tab === "principles" && (
+                  <ul className="space-y-2">
                     {c.principles.items.map((item, i) => (
-                      <div
+                      <li
                         key={i}
-                        className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-dark_border dark:bg-darkmode"
+                        className="rounded-lg border border-slate-100 p-3 dark:border-dark_border"
                       >
-                        <p className="text-xs font-extrabold text-[#ff6700]">
-                          0{i + 1} · {item.title}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-darkmuted">{item.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {tab === "journey" && (
-                <div className="space-y-3">
-                  <h3 className="text-base font-black text-[#004d59] dark:text-white">
-                    {c.journey.title}
-                  </h3>
-                  <div className="space-y-2.5 border-s-2 border-[#ff6700]/40 ps-4">
-                    {c.journey.items.map((item, i) => (
-                      <div
-                        key={i}
-                        className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-dark_border dark:bg-darkmode"
-                      >
-                        <span className="inline-block rounded-lg bg-[#ff6700]/15 px-2 py-0.5 text-[11px] font-black text-[#ff6700]">
-                          {item.year}
-                        </span>
-                        <p className="mt-1 text-xs font-extrabold text-[#004d59] dark:text-white">
+                        <p className="text-xs font-bold text-MidnightNavyText dark:text-white">
                           {item.title}
                         </p>
                         <p className="mt-0.5 text-[11px] text-slate-500 dark:text-darkmuted">
                           {item.text}
                         </p>
-                      </div>
+                      </li>
                     ))}
-                  </div>
-                </div>
-              )}
+                  </ul>
+                )}
 
-              {tab === "cta" && (
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#ff6700] via-[#ff6437] to-[#004d59] p-6 text-white">
-                  <div className="space-y-2">
-                    {c.cta.hat && (
-                      <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-bold">
-                        {c.cta.hat}
-                      </span>
-                    )}
-                    <h3 className="text-lg font-black">{c.cta.title}</h3>
-                    <p className="text-xs leading-relaxed text-white/85">{c.cta.text}</p>
-                    <p className="pt-1 text-[11px] font-bold text-[#feaf00]" dir="ltr">
-                      → {c.cta.href}
-                    </p>
+                {tab === "journey" && (
+                  <ul className="space-y-2 border-s-2 border-primary/30 ps-3">
+                    {c.journey.items.map((item, i) => (
+                      <li key={i}>
+                        <span className="text-[11px] font-bold text-primary">{item.year}</span>
+                        <p className="text-xs font-bold text-MidnightNavyText dark:text-white">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-darkmuted">
+                          {item.text}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {tab === "cta" && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-dark_border dark:bg-darkmode">
+                    <p className="text-xs font-semibold text-primary">{c.cta.hat}</p>
+                    <h3 className="mt-1 text-base font-bold text-MidnightNavyText dark:text-white">
+                      {c.cta.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-darkmuted">{c.cta.text}</p>
                   </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </aside>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   );
-}
-
-function SectionHeading({ title, badge }: { title: string; badge: string }) {
-  return (
-    <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-dark_border">
-      <h2 className="text-base font-black text-[#004d59] dark:text-white">{title}</h2>
-      <span className="rounded-xl bg-[#ff6700]/10 px-2.5 py-1 text-[11px] font-extrabold text-[#ff6700]">
-        {badge}
-      </span>
-    </div>
-  );
-}
-
-function resDataOk(d: unknown): d is Record<AboutLocale, AboutContent> {
-  if (!d || typeof d !== "object") return false;
-  const obj = d as Record<string, unknown>;
-  return !!obj.ar && !!obj.en;
 }
