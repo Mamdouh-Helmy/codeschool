@@ -82,7 +82,8 @@ export default async function CurriculumPage() {
         }
         breadcrumbLinks={breadcrumbLinks}
       />
-      <CurriculumTimeline initialData={initialData} />
+      {/* variant: "tickets" (C) | "polaroid" (A) | "bento" (B) */}
+      <CurriculumTimeline initialData={initialData} variant="tickets" />
       <TicketSection />
     </>
   );

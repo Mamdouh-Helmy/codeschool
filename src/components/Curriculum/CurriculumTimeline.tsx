@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef, useId } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, FolderOpen, X } from "lucide-react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { ArrowLeft, ArrowRight, Check, FolderOpen, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useLocale } from "@/app/context/LocaleContext";
@@ -9,8 +9,8 @@ import StageModal, {
   type CurriculumStage,
   type LanguageType,
   AgeNum,
-  AgeTag,
-  StageVisual,
+  STAGE_GLYPHS,
+  TILE_COLORS,
   splitAge,
 } from "./StageModal";
 
@@ -37,7 +37,7 @@ interface CurriculumCategory {
   name: string;
   slug: string;
   cover_image?: string;
-  description?: string; // لازم تضيفه في select بتاع الصفحة عشان يظهر تحت اسم المسار
+  description?: string; // ضيفه في select بتاع الصفحة عشان يظهر تحت اسم المسار
   color?: string;
   order?: number;
 }
@@ -48,19 +48,59 @@ interface InitialData {
   ageCategories: AgeCategory[];
 }
 
-type SortKey = "fit" | "lessons-desc" | "lessons-asc";
+/** tickets = C (تذاكر رحلة) · polaroid = A (بولارويد على ورق) · bento = B (بينتو ملون) */
+export type CurriculumVariant = "tickets" | "polaroid" | "bento";
+
+interface AgeOption {
+  age: AgeCategory;
+  count: number;
+}
 
 const GENERAL_FOLDER_ID = "__general__";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
-const INK = "text-[#0F2A30] dark:text-white";
-const MUTED = "text-[#5F6B6F] dark:text-darkmuted";
-const EDGE = "border-[#E7E4DC] dark:border-[#2b333d]";
-const EYEBROW = "text-[#C2410C] dark:text-[#FB923C]";
+const INK = "text-[#00303A] dark:text-white";
+const MUTED = "text-[#00303A]/65 dark:text-darkmuted";
+const ORANGE_TXT = "text-[#C2410C] dark:text-[#FB923C]";
 
-const BTN_PRIMARY =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#004E5B] px-7 py-3 text-sm font-bold text-white transition hover:bg-[#003b45] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#0E7C8F] dark:hover:bg-[#0b6677]";
+const BTN =
+  "inline-flex items-center justify-center gap-2 rounded-full bg-[#FF6700] px-8 py-3 text-sm font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
+
+const SECTION_BG: Record<CurriculumVariant, string> = {
+  tickets: "bg-[#FBF3E1] dark:bg-darkmode",
+  polaroid: "bg-[#E8DCC0] dark:bg-darkmode",
+  bento: "bg-[#FFE8D6] dark:bg-darkmode",
+};
+
+const GRID_PAPER: React.CSSProperties = {
+  backgroundImage:
+    "linear-gradient(rgba(0,48,58,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(0,48,58,.07) 1px, transparent 1px)",
+  backgroundSize: "26px 26px",
+};
+
+const BENTO_TILES = [
+  "bg-[#FF6700] text-[#00303A]",
+  "bg-white text-[#00303A] dark:bg-darklight dark:text-white",
+  "bg-[#8FD1C9] text-[#00303A]",
+  "bg-[#FEAF00] text-[#00303A]",
+  "bg-[#FFB9A0] text-[#00303A]",
+  "bg-[#00303A] text-white dark:bg-[#0a1d24]",
+];
+
+const BENTO_SPAN = [
+  "md:col-span-6 md:row-span-2",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-6",
+  "md:col-span-6",
+  "md:col-span-6",
+];
+
+const POLAROID_ROT = [-1.2, 0.9, 1.4, -0.7, 1.1, -1];
+const TAPE_ROT = [-3, 2, -2, 3, -1, 2];
+
+const WAVE = `M0 6 Q5 0 10 6 ${Array.from({ length: 19 }, (_, i) => `T${(i + 2) * 10} 6`).join(" ")}`;
 
 // ─── Pure Helpers ─────────────────────────────────────────────────────────────
 
@@ -99,24 +139,6 @@ function getLanguageLabel(lt: LanguageType | string | undefined, locale: string)
     return locale === "ar" ? lt.ar || lt.en : lt.en || lt.ar;
   }
   return lt;
-}
-
-/** "برامج مصممة خصيصًا للفئة العمرية من 9 إلى 12 سنة." */
-function ageSentence(ageLabel: string, isAr: boolean): string {
-  const nums = ageLabel.match(/[\d٠-٩]+/g);
-  if (nums && nums.length >= 2) {
-    return isAr
-      ? `برامج مصممة خصيصًا للفئة العمرية من ${nums[0]} إلى ${nums[1]} سنة.`
-      : `Programs designed for ages ${nums[0]} to ${nums[1]}.`;
-  }
-  return isAr
-    ? `برامج مصممة خصيصًا للفئة العمرية ${ageLabel}.`
-    : `Programs designed for ages ${ageLabel}.`;
-}
-
-interface AgeOption {
-  age: AgeCategory;
-  count: number;
 }
 
 // ─── Selection wizard (مودال الخطوتين) ─────────────────────────────────────────
@@ -166,51 +188,54 @@ function SelectionWizard({
     };
   }, [onClose]);
 
+  const selectedCls =
+    "border-[#00303A] bg-[#FEAF00]/30 dark:border-[#FEAF00] dark:bg-[#FEAF00]/10";
+  const idleCls =
+    "border-[#00303A]/15 bg-white hover:border-[#00303A]/50 dark:border-white/10 dark:bg-white/5 dark:hover:border-white/30";
+
   return (
     <div
       dir={isAr ? "rtl" : "ltr"}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A30]/60 p-3 backdrop-blur-[2px] dark:bg-black/70 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/75 p-3 backdrop-blur-sm sm:p-5"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl transition-[max-width] duration-200 dark:bg-darklight sm:p-10 ${
-          step === 1 ? "max-w-[880px]" : "max-w-[980px]"
+        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-[28px] bg-[#FFF3E0] p-6 shadow-2xl transition-[max-width] duration-200 dark:bg-[#0d1d24] sm:p-10 ${
+          step === 1 ? "max-w-[860px]" : "max-w-[980px]"
         }`}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label={tr("إغلاق", "Close")}
-          className={`absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border bg-white transition hover:bg-[#F0F5F5] dark:bg-darkmode dark:hover:bg-[#0f2a31] sm:end-10 sm:top-10 ${EDGE} ${MUTED}`}
+          className={`absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 transition hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 sm:end-8 sm:top-8 ${INK}`}
         >
           <X className="h-4 w-4" />
         </button>
 
-        {/* Header */}
-        <p className={`text-xs font-bold ${EYEBROW}`}>
+        <p className={`text-xs font-black ${ORANGE_TXT}`}>
           {tr(`الخطوة ${step} من 2`, `Step ${step} of 2`)}
         </p>
-        <h2 className={`mt-2 text-2xl font-bold sm:text-[28px] ${INK}`}>
+        <h2 className={`mt-2 text-2xl font-black sm:text-[30px] ${INK}`}>
           {step === 1
-            ? tr("اختر المسار التعليمي", "Choose a learning track")
-            : tr("اختر الفئة العمرية للطالب", "Choose the student's age group")}
+            ? tr("اختار المسار", "Choose a track")
+            : tr("اختار الفئة العمرية للطالب", "Choose the student's age group")}
         </h2>
-        <p className={`mt-2 text-sm ${MUTED}`}>
+        <p className={`mt-2 text-sm font-semibold ${MUTED}`}>
           {step === 1
-            ? tr("حدّد التخصص الذي يرغب الطالب في البدء به.", "Pick the specialty the student wants to start with.")
-            : tr("سنعرض لك الكورسات المناسبة لعمره مباشرة.", "We'll show the courses that fit their age.")}
+            ? tr("حدّد التخصص اللي الطالب عايز يبدأ بيه.", "Pick the specialty the student wants to start with.")
+            : tr("هنعرضلك الكورسات المناسبة لسنه على طول.", "We'll show the courses that fit their age.")}
         </p>
 
-        {/* Progress */}
         <div className="mt-6 flex gap-2" aria-hidden>
           {[1, 2].map((s) => (
             <span
               key={s}
-              className={`h-1 flex-1 rounded-full transition-colors ${
-                s <= step ? "bg-[#004E5B] dark:bg-[#0E7C8F]" : "bg-[#DDE5E7] dark:bg-[#2b333d]"
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                s <= step ? "bg-[#FF6700]" : "bg-[#00303A]/15 dark:bg-white/15"
               }`}
             />
           ))}
@@ -220,9 +245,9 @@ function SelectionWizard({
         {step === 1 && (
           <>
             {folders.length === 0 ? (
-              <div className={`mt-6 rounded-xl border p-10 text-center ${EDGE}`}>
+              <div className="mt-6 rounded-2xl border-2 border-dashed border-[#00303A]/20 p-10 text-center dark:border-white/20">
                 <FolderOpen className={`mx-auto mb-3 h-9 w-9 ${MUTED}`} />
-                <p className={`text-sm font-semibold ${INK}`}>{tr("لسه مفيش مسارات مضافة", "No tracks yet")}</p>
+                <p className={`text-sm font-extrabold ${INK}`}>{tr("لسه مفيش مسارات مضافة", "No tracks yet")}</p>
               </div>
             ) : (
               <ul className="mt-6 space-y-3">
@@ -235,27 +260,27 @@ function SelectionWizard({
                         type="button"
                         onClick={() => onPickFolder(f)}
                         aria-pressed={selected}
-                        className={`flex w-full items-center gap-4 rounded-xl border px-5 py-4 text-start transition sm:gap-6 sm:px-6 ${
-                          selected
-                            ? "border-[#004E5B] bg-[#F0F5F5] dark:border-[#0E7C8F] dark:bg-[#0f2a31]"
-                            : `bg-white hover:border-[#004E5B]/40 dark:bg-darklight dark:hover:border-[#0E7C8F]/50 ${EDGE}`
+                        className={`flex w-full items-center gap-4 rounded-2xl border-2 px-5 py-4 text-start transition sm:gap-6 sm:px-6 ${
+                          selected ? selectedCls : idleCls
                         }`}
                       >
-                        <span className={`w-9 shrink-0 font-serif text-2xl ${MUTED}`}>
+                        <span className={`w-9 shrink-0 text-2xl font-black ${MUTED}`}>
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className={`block text-lg font-semibold ${INK}`}>{f.name}</span>
+                          <span className={`block text-lg font-black ${INK}`}>{f.name}</span>
                           {f.description && (
-                            <span className={`mt-0.5 block truncate text-sm ${MUTED}`}>{f.description}</span>
+                            <span className={`mt-0.5 block truncate text-sm font-semibold ${MUTED}`}>
+                              {f.description}
+                            </span>
                           )}
                         </span>
-                        <span className={`hidden shrink-0 text-sm sm:block ${MUTED}`}>
+                        <span className={`hidden shrink-0 text-sm font-extrabold sm:block ${MUTED}`}>
                           {count} {tr("مراحل", "stages")}
                         </span>
                         {selected ? (
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#004E5B] text-white dark:bg-[#0E7C8F]">
-                            <Check className="h-4 w-4" strokeWidth={3} />
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A]">
+                            <Check className="h-4 w-4" strokeWidth={3.5} />
                           </span>
                         ) : (
                           <ForwardArrow className={`h-4 w-4 shrink-0 ${MUTED}`} />
@@ -267,11 +292,13 @@ function SelectionWizard({
               </ul>
             )}
 
-            <div className={`mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6 ${EDGE}`}>
-              <p className={`text-sm ${MUTED}`}>{tr("يمكنك تغيير اختيارك في أي وقت.", "You can change your choice anytime.")}</p>
-              <button type="button" disabled={!draftFolder} onClick={() => onStep(2)} className={BTN_PRIMARY}>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed border-[#00303A]/15 pt-6 dark:border-white/15">
+              <p className={`text-sm font-semibold ${MUTED}`}>
+                {tr("تقدر تغيّر اختيارك في أي وقت.", "You can change your choice anytime.")}
+              </p>
+              <button type="button" disabled={!draftFolder} onClick={() => onStep(2)} className={BTN}>
                 {tr("متابعة", "Continue")}
-                <ForwardArrow className="h-4 w-4" />
+                <ForwardArrow className="h-4 w-4" strokeWidth={3} />
               </button>
             </div>
           </>
@@ -281,16 +308,16 @@ function SelectionWizard({
         {step === 2 && draftFolder && (
           <>
             <div
-              className={`mt-6 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm ${EDGE}`}
+              className={`mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-extrabold dark:bg-white/10 ${INK}`}
             >
               <span className={MUTED}>{tr("المسار:", "Track:")}</span>
-              <span className={`font-semibold ${INK}`}>{draftFolder.name}</span>
+              <span>{draftFolder.name}</span>
               <button
                 type="button"
                 onClick={() => onStep(1)}
-                className="text-[#004E5B] underline underline-offset-2 dark:text-[#7FB6C0]"
+                className="text-[#C2410C] underline underline-offset-2 dark:text-[#FB923C]"
               >
-                {tr("تغيير", "Change")}
+                {tr("غيّر", "Change")}
               </button>
             </div>
 
@@ -306,27 +333,23 @@ function SelectionWizard({
                     disabled={disabled}
                     onClick={() => onPickAge(age)}
                     aria-pressed={selected}
-                    className={`relative flex min-h-[200px] flex-col rounded-xl border p-5 text-start transition ${
-                      disabled
-                        ? `cursor-not-allowed opacity-45 ${EDGE}`
-                        : selected
-                          ? "border-[#004E5B] bg-[#F0F5F5] dark:border-[#0E7C8F] dark:bg-[#0f2a31]"
-                          : `bg-white hover:border-[#004E5B]/40 dark:bg-darklight dark:hover:border-[#0E7C8F]/50 ${EDGE}`
+                    className={`relative flex min-h-[200px] flex-col rounded-2xl border-2 p-5 text-start transition ${
+                      disabled ? "cursor-not-allowed border-[#00303A]/10 opacity-45 dark:border-white/10" : selected ? selectedCls : idleCls
                     }`}
                   >
                     {selected && (
-                      <span className="absolute end-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#004E5B] text-white dark:bg-[#0E7C8F]">
-                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      <span className="absolute end-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A]">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
                       </span>
                     )}
-                    <span className={`font-serif text-5xl leading-none ${INK}`}>
+                    <span className={`text-5xl font-black leading-none ${INK}`}>
                       <AgeNum value={num} />
                     </span>
-                    <span className={`mt-1.5 text-xs ${MUTED}`}>{unit || tr("سنة", "years")}</span>
-                    <span className={`mt-5 text-base font-semibold ${INK}`}>
+                    <span className={`mt-1.5 text-xs font-extrabold ${MUTED}`}>{unit || tr("سنة", "years")}</span>
+                    <span className={`mt-5 text-base font-black ${INK}`}>
                       {isAr ? age.name_ar : age.name_en}
                     </span>
-                    <span className={`mt-1 text-[13px] leading-relaxed ${MUTED}`}>
+                    <span className={`mt-1 text-[13px] font-semibold leading-relaxed ${MUTED}`}>
                       {disabled
                         ? tr("مش متاح في المسار ده دلوقتي.", "Not available in this track yet.")
                         : isAr
@@ -338,18 +361,18 @@ function SelectionWizard({
               })}
             </div>
 
-            <div className={`mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6 ${EDGE}`}>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed border-[#00303A]/15 pt-6 dark:border-white/15">
               <button
                 type="button"
                 onClick={() => onStep(1)}
-                className="inline-flex items-center gap-1.5 text-sm text-[#004E5B] hover:underline dark:text-[#7FB6C0]"
+                className={`inline-flex items-center gap-1.5 text-sm font-extrabold hover:underline ${INK}`}
               >
                 <BackArrow className="h-4 w-4" />
-                {tr("رجوع إلى المسارات", "Back to tracks")}
+                {tr("رجوع للمسارات", "Back to tracks")}
               </button>
-              <button type="button" disabled={!draftAge} onClick={onConfirm} className={BTN_PRIMARY}>
-                {tr("عرض الكورسات", "Show courses")}
-                <ForwardArrow className="h-4 w-4" />
+              <button type="button" disabled={!draftAge} onClick={onConfirm} className={BTN}>
+                {tr("اعرض الكورسات", "Show courses")}
+                <ForwardArrow className="h-4 w-4" strokeWidth={3} />
               </button>
             </div>
           </>
@@ -359,186 +382,71 @@ function SelectionWizard({
   );
 }
 
-// ─── Custom select (قايمة منسدلة مخصصة + كيبورد + إغلاق بالضغط بره) ───────────────
+// ─── Filter chips (المسار / السن + غيّر) ──────────────────────────────────────
 
-function CustomSelect({
-  label,
-  value,
-  onChange,
-  options,
-  disabled,
-  variant = "field",
+function FilterChips({
+  variant,
+  isAr,
+  trackName,
+  ageLabel,
+  onTrack,
+  onAge,
 }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  disabled?: boolean;
-  variant?: "field" | "inline";
+  variant: CurriculumVariant;
+  isAr: boolean;
+  trackName: string;
+  ageLabel: string;
+  onTrack: () => void;
+  onAge: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const uid = useId();
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const { num, unit } = splitAge(ageLabel);
 
-  const selectedIdx = options.findIndex((o) => o.value === value);
-  const selected = options[selectedIdx];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (open && active >= 0) {
-      document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
-    }
-  }, [open, active, uid]);
-
-  const openMenu = () => {
-    if (disabled || options.length === 0) return;
-    setActive(selectedIdx >= 0 ? selectedIdx : 0);
-    setOpen(true);
-  };
-
-  const choose = (i: number) => {
-    const o = options[i];
-    if (o) onChange(o.value);
-    setOpen(false);
-    btnRef.current?.focus();
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
-        e.preventDefault();
-        openMenu();
-      }
-      return;
-    }
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        setActive((a) => Math.min(options.length - 1, a + 1));
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        setActive((a) => Math.max(0, a - 1));
-        break;
-      case "Home":
-        e.preventDefault();
-        setActive(0);
-        break;
-      case "End":
-        e.preventDefault();
-        setActive(options.length - 1);
-        break;
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        choose(active);
-        break;
-      case "Escape":
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-        break;
-      case "Tab":
-        setOpen(false);
-        break;
-    }
-  };
-
-  const isField = variant === "field";
+  const base =
+    "inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-black transition hover:-translate-y-0.5";
+  const trackCls =
+    variant === "polaroid"
+      ? "-rotate-1 rounded-sm bg-white text-[#00303A] shadow-md dark:bg-darklight dark:text-white"
+      : variant === "bento"
+        ? "rounded-full bg-white text-[#00303A] dark:bg-darklight dark:text-white"
+        : "rounded-full bg-[#00303A] text-white dark:bg-white/10";
+  const ageCls =
+    variant === "polaroid"
+      ? "rotate-1 rounded-sm bg-[#FEAF00] text-[#00303A] shadow-md"
+      : variant === "bento"
+        ? "rounded-full bg-white text-[#00303A] dark:bg-darklight dark:text-white"
+        : "rounded-full bg-[#FEAF00] text-[#00303A]";
 
   return (
-    <div ref={rootRef} className={`relative ${isField ? "min-w-[170px]" : "inline-block"}`}>
-      <button
-        ref={btnRef}
-        type="button"
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={`${uid}-list`}
-        aria-activedescendant={open && active >= 0 ? `${uid}-opt-${active}` : undefined}
-        disabled={disabled}
-        onClick={() => (open ? setOpen(false) : openMenu())}
-        onKeyDown={onKeyDown}
-        className={
-          isField
-            ? `flex w-full items-center justify-between gap-3 rounded-lg border bg-white px-4 pb-2 pt-1.5 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004E5B]/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-darklight ${
-                open ? "border-[#004E5B] dark:border-[#0E7C8F]" : `${EDGE} hover:border-[#004E5B]/40 dark:hover:border-[#0E7C8F]/50`
-              }`
-            : `inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004E5B]/40 dark:hover:bg-white/10 ${MUTED}`
-        }
-      >
-        {isField ? (
-          <span className="min-w-0">
-            <span className={`block text-[11px] ${MUTED}`}>{label}</span>
-            <span className={`block truncate text-sm font-semibold ${INK}`}>
-              {selected?.label ?? "—"}
-            </span>
-          </span>
-        ) : (
-          <>
-            <span>{label}</span>
-            <span className={`font-semibold ${INK}`}>{selected?.label ?? "—"}</span>
-          </>
-        )}
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""} ${MUTED}`}
-        />
+    <div className="flex flex-wrap gap-3">
+      <button type="button" onClick={onTrack} className={`${base} ${trackCls}`}>
+        <span>
+          {tr("المسار:", "Track:")} {trackName}
+        </span>
+        <span aria-hidden>·</span>
+        <span className="underline underline-offset-2">{tr("غيّر", "Change")}</span>
       </button>
-
-      {open && (
-        <ul
-          id={`${uid}-list`}
-          role="listbox"
-          aria-label={label}
-          className={`absolute z-30 mt-2 max-h-64 min-w-full overflow-y-auto rounded-xl border bg-white p-1.5 shadow-xl dark:bg-darklight dark:shadow-black/50 ${EDGE} ${
-            isField ? "start-0" : "end-0 min-w-[210px]"
-          }`}
-        >
-          {options.map((o, i) => {
-            const isSel = o.value === value;
-            return (
-              <li
-                key={o.value}
-                id={`${uid}-opt-${i}`}
-                role="option"
-                aria-selected={isSel}
-                onMouseEnter={() => setActive(i)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => choose(i)}
-                className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-                  active === i ? "bg-[#F0F5F5] dark:bg-[#0f2a31]" : ""
-                } ${isSel ? `font-semibold ${INK}` : `${INK}`}`}
-              >
-                <span className="truncate">{o.label}</span>
-                {isSel && (
-                  <Check className="h-4 w-4 shrink-0 text-[#004E5B] dark:text-[#7FB6C0]" strokeWidth={3} />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <button type="button" onClick={onAge} className={`${base} ${ageCls}`}>
+        <span>
+          {tr("السن:", "Age:")} <AgeNum value={num} />
+          {unit ? ` ${unit}` : ""}
+        </span>
+        <span aria-hidden>·</span>
+        <span className="underline underline-offset-2">{tr("غيّر", "Change")}</span>
+      </button>
     </div>
   );
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
+const CurriculumTimeline = ({
+  initialData,
+  variant = "tickets",
+}: {
+  initialData?: InitialData;
+  variant?: CurriculumVariant;
+}) => {
   const { t } = useI18n();
   const { locale } = useLocale();
   const isAr = locale === "ar";
@@ -556,7 +464,6 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
   const [selectedFolder, setSelectedFolder] = useState<CurriculumCategory | null>(null);
   const [selectedAge, setSelectedAge] = useState<AgeCategory | null>(null);
   const [selectedStage, setSelectedStage] = useState<{ stage: CurriculumStage; index: number } | null>(null);
-  const [sort, setSort] = useState<SortKey>("fit");
 
   // Wizard
   const [wizardOpen, setWizardOpen] = useState(true);
@@ -636,7 +543,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     [ageCategories, getFolderStages],
   );
 
-  // ─── Wizard (القيم الافتراضية: أول مسار + أول فئة متاحة) ───
+  // ─── Wizard (الافتراضي: أول مسار + أول فئة متاحة) ───
   const effDraftFolder = draftFolder ?? folders[0] ?? null;
   const draftAgeOptions = useMemo(
     () => getAgeOptions(effDraftFolder),
@@ -658,26 +565,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     if (!effDraftFolder || !effDraftAge) return;
     setSelectedFolder(effDraftFolder);
     setSelectedAge(effDraftAge);
-    setSort("fit");
     setWizardOpen(false);
-  };
-
-  // ─── Dropdowns في الصفحة ───
-  const pageAgeOptions = useMemo(() => getAgeOptions(selectedFolder), [getAgeOptions, selectedFolder]);
-
-  const handleFolderSelect = (id: string) => {
-    const f = folders.find((x) => x._id === id);
-    if (!f) return;
-    setSelectedFolder(f);
-    const opts = getAgeOptions(f);
-    const keep = opts.find((o) => o.count > 0 && o.age._id === selectedAge?._id);
-    const next = keep ?? opts.find((o) => o.count > 0);
-    setSelectedAge(next ? next.age : null);
-  };
-
-  const handleAgeSelect = (id: string) => {
-    const a = ageCategories.find((x) => x._id === id);
-    if (a) setSelectedAge(a);
   };
 
   // ─── الكورسات المعروضة ───
@@ -687,13 +575,6 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
       .filter((st) => stageMatchesAge(st, selectedAge))
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
   }, [selectedFolder, selectedAge, getFolderStages]);
-
-  const visibleStages = useMemo(() => {
-    const list = [...orderedStages];
-    if (sort === "lessons-desc") list.sort((a, b) => (b.lessons_count || 0) - (a.lessons_count || 0));
-    if (sort === "lessons-asc") list.sort((a, b) => (a.lessons_count || 0) - (b.lessons_count || 0));
-    return list;
-  }, [orderedStages, sort]);
 
   const handleEnroll = useCallback(
     async (stage: CurriculumStage) => {
@@ -736,12 +617,12 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
 
   if (loading) {
     return (
-      <section className="bg-[#F7F6F2] py-14 dark:bg-darkmode">
+      <section className={`py-14 ${SECTION_BG[variant]}`}>
         <div className="container mx-auto max-w-6xl animate-pulse space-y-6 px-4">
-          <div className="h-10 w-2/3 rounded-full bg-slate-200 dark:bg-darklight" />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-72 rounded-xl bg-slate-200 dark:bg-darklight" />
+          <div className="h-10 w-2/3 rounded-full bg-black/10 dark:bg-darklight" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-52 rounded-3xl bg-black/10 dark:bg-darklight" />
             ))}
           </div>
         </div>
@@ -751,169 +632,258 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
 
   const ageLabel = selectedAge ? getAgeDisplay(selectedAge.age_range, locale) : "";
   const hasSelection = !!selectedFolder && !!selectedAge;
+  const { num: ageNum, unit: ageUnit } = splitAge(ageLabel);
+  const trackName = selectedFolder?.name ?? "";
+  const n = orderedStages.length;
+
+  const metaOf = (s: CurriculumStage) =>
+    `${s.duration} · ${s.lessons_count} ${tr("درس", "lessons")}`;
+
+  // ─── C: تذاكر رحلة ───
+  const renderTicket = (stage: CurriculumStage, idx: number) => (
+    <button
+      key={stage._id || idx}
+      type="button"
+      onClick={() => setSelectedStage({ stage, index: idx })}
+      className="group relative flex min-h-[200px] overflow-hidden rounded-3xl bg-white text-start shadow-[0_6px_0_0_#D3D0C6] transition duration-150 hover:-translate-y-1 active:translate-y-0.5 active:shadow-[0_2px_0_0_#D3D0C6] dark:bg-darklight dark:shadow-[0_6px_0_0_#05080d]"
+    >
+      <div
+        dir="ltr"
+        className="flex w-[30%] max-w-[170px] shrink-0 items-center justify-center text-4xl font-black text-[#00303A] sm:text-5xl"
+        style={{ backgroundColor: TILE_COLORS[idx % TILE_COLORS.length] }}
+      >
+        {STAGE_GLYPHS[idx % STAGE_GLYPHS.length]}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col p-5">
+        <span className={`text-xs font-black ${ORANGE_TXT}`}>{tr("تذكرة رحلة", "Journey ticket")}</span>
+        <h3 className={`mt-1 text-xl font-black leading-snug sm:text-2xl ${INK}`}>
+          {isAr ? stage.title_ar : stage.title_en}
+        </h3>
+        <p className={`mt-1.5 line-clamp-2 text-sm font-medium leading-relaxed ${MUTED}`}>
+          {isAr ? stage.description_ar : stage.description_en}
+        </p>
+        <span className={`mt-auto pt-3 text-[13px] font-black ${INK}`}>{metaOf(stage)}</span>
+      </div>
+
+      <div className="relative flex w-[104px] shrink-0 flex-col items-center justify-between border-s-2 border-dashed border-[#B5B9B8] px-2 py-5 dark:border-white/20">
+        <span
+          aria-hidden
+          className="absolute -top-3 start-0 h-6 w-6 rounded-full bg-[#FBF3E1] ltr:-translate-x-1/2 rtl:translate-x-1/2 dark:bg-darkmode"
+        />
+        <span
+          aria-hidden
+          className="absolute -bottom-3 start-0 h-6 w-6 rounded-full bg-[#FBF3E1] ltr:-translate-x-1/2 rtl:translate-x-1/2 dark:bg-darkmode"
+        />
+        <div className="text-center">
+          <div className={`text-xs font-black ${MUTED}`}>{tr("السن", "Age")}</div>
+          <div className={`mt-1 text-2xl font-black leading-none ${INK}`}>
+            <AgeNum value={ageNum} />
+          </div>
+        </div>
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A] transition-transform group-hover:scale-110">
+          <ForwardArrow className="h-5 w-5" strokeWidth={3} />
+        </span>
+      </div>
+    </button>
+  );
+
+  // ─── A: بولارويد على ورق ───
+  const renderPolaroid = (stage: CurriculumStage, idx: number) => (
+    <button
+      key={stage._id || idx}
+      type="button"
+      onClick={() => setSelectedStage({ stage, index: idx })}
+      style={{ transform: `rotate(${POLAROID_ROT[idx % POLAROID_ROT.length]}deg)` }}
+      className="group relative flex flex-col rounded-[3px] bg-white p-3.5 text-start shadow-[0_10px_24px_-8px_rgba(0,48,58,0.35)] transition duration-200 hover:!rotate-0 hover:-translate-y-1.5 dark:bg-darklight dark:shadow-black/50"
+    >
+      <span
+        aria-hidden
+        style={{ transform: `translateX(-50%) rotate(${TAPE_ROT[idx % TAPE_ROT.length]}deg)` }}
+        className="absolute -top-3.5 left-1/2 h-7 w-24 bg-[#FEAF00]/75"
+      />
+
+      <div
+        dir="ltr"
+        className="relative flex h-[190px] items-center justify-center text-6xl font-black text-[#00303A]"
+        style={{
+          backgroundColor: TILE_COLORS[idx % TILE_COLORS.length],
+          transform: `rotate(${idx % 2 === 0 ? 0.6 : -0.6}deg)`,
+        }}
+      >
+        {STAGE_GLYPHS[idx % STAGE_GLYPHS.length]}
+      </div>
+
+      <span className="relative z-10 -mt-7 ms-3 flex h-[70px] w-[70px] -rotate-6 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#C2410C] bg-white text-center text-[#C2410C] dark:bg-darklight dark:border-[#FB923C] dark:text-[#FB923C]">
+        <span className="text-base font-black leading-none">
+          <AgeNum value={ageNum} />
+        </span>
+        <span className="text-xs font-black leading-tight">{ageUnit || tr("سنة", "yrs")}</span>
+      </span>
+
+      <div className="px-2 pb-1 pt-2">
+        <h3 className={`text-xl font-black leading-snug ${INK}`}>
+          {isAr ? stage.title_ar : stage.title_en}
+        </h3>
+        <p className={`mt-1.5 line-clamp-2 text-sm font-medium leading-relaxed ${MUTED}`}>
+          {isAr ? stage.description_ar : stage.description_en}
+        </p>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className={`text-[13px] font-black ${INK}`}>{metaOf(stage)}</span>
+          <span className={`inline-flex items-center gap-1 text-sm font-black underline underline-offset-4 ${ORANGE_TXT}`}>
+            {tr("التفاصيل", "Details")}
+            <ForwardArrow className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+        </div>
+      </div>
+    </button>
+  );
+
+  // ─── B: بينتو ملون ───
+  const renderBento = (stage: CurriculumStage, idx: number) => {
+    const slot = idx % 6;
+    const small = n >= 3;
+    const hero = small && slot === 0;
+    const dark = slot === 5;
+    return (
+      <button
+        key={stage._id || idx}
+        type="button"
+        onClick={() => setSelectedStage({ stage, index: idx })}
+        className={`group relative flex min-h-[250px] flex-col overflow-hidden rounded-[28px] p-6 text-start transition duration-200 hover:-translate-y-1 hover:shadow-xl dark:hover:shadow-black/40 ${
+          BENTO_TILES[slot]
+        } ${small ? BENTO_SPAN[slot] : "md:col-span-6"}`}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -left-8 -top-8 h-[120px] w-[120px] rounded-full bg-white/30"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute left-14 top-12 h-16 w-16 rotate-12 rounded-2xl bg-black/10"
+        />
+
+        <div className="relative flex items-start justify-between" dir="ltr">
+          <span className="text-3xl font-black">{STAGE_GLYPHS[slot]}</span>
+          <span
+            dir={isAr ? "rtl" : "ltr"}
+            className={`rounded-full px-3 py-1 text-xs font-black text-white ${dark ? "bg-white/15" : "bg-[#1F3D3A]"}`}
+          >
+            <AgeNum value={ageNum} /> {ageUnit}
+          </span>
+        </div>
+
+        <div className="relative mt-auto pt-8">
+          <h3 className={`font-black leading-tight ${hero ? "text-4xl md:text-5xl" : "text-2xl"}`}>
+            {isAr ? stage.title_ar : stage.title_en}
+          </h3>
+          <p className={`mt-2 line-clamp-2 text-sm font-medium leading-relaxed opacity-75 ${hero ? "md:text-base" : ""}`}>
+            {isAr ? stage.description_ar : stage.description_en}
+          </p>
+          <p className="mt-3 text-[13px] font-black">
+            {metaOf(stage)}
+            {hero && ` · ${tr("الأنسب لسنك", "Best for your age")}`}
+          </p>
+        </div>
+      </button>
+    );
+  };
+
+  const gridCls =
+    variant === "tickets"
+      ? "grid grid-cols-1 gap-x-6 gap-y-8 lg:grid-cols-2"
+      : variant === "polaroid"
+        ? "grid grid-cols-1 gap-x-8 gap-y-12 pt-4 sm:grid-cols-2 lg:grid-cols-3"
+        : "grid grid-cols-1 gap-5 md:auto-rows-[minmax(250px,auto)] md:grid-flow-dense md:grid-cols-12";
+
+  const renderCard = variant === "tickets" ? renderTicket : variant === "polaroid" ? renderPolaroid : renderBento;
 
   return (
     <section
       dir={isAr ? "rtl" : "ltr"}
-      className="min-h-[75vh] bg-[#F7F6F2] py-10 dark:bg-darkmode sm:py-14"
+      style={variant === "polaroid" ? GRID_PAPER : undefined}
+      className={`min-h-[75vh] py-10 sm:py-14 ${SECTION_BG[variant]}`}
     >
       <div className="container mx-auto max-w-6xl px-4">
-        {/* Breadcrumb */}
-        <nav aria-label="breadcrumb" className={`text-[13px] ${MUTED}`}>
-          {tr("المناهج التعليمية", "Curriculum")}
-          {selectedFolder && (
-            <>
-              {" / "}
-              <span className={`font-semibold ${INK}`}>{selectedFolder.name}</span>
-            </>
-          )}
-        </nav>
-
         {/* Header */}
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h2 className={`text-3xl font-bold leading-tight md:text-[40px] ${INK}`}>
-              {selectedFolder
-                ? tr(`كورسات ${selectedFolder.name}`, `${selectedFolder.name} courses`)
-                : tr("كورسات كود سكول", "Code School courses")}
+            <h2 className={`text-4xl font-black leading-tight md:text-5xl ${INK}`}>
+              {variant === "tickets"
+                ? tr("اختار تذكرتك للرحلة", "Pick your journey ticket")
+                : hasSelection
+                  ? tr(`كورسات ${trackName}`, `${trackName} courses`)
+                  : tr("كورسات كود سكول", "Code School courses")}
             </h2>
-            <p className={`mt-3 text-[15px] ${MUTED}`}>
-              {hasSelection
-                ? ageSentence(ageLabel, isAr)
-                : tr("اختر المسار والفئة العمرية لعرض الكورسات المناسبة.", "Pick a track and an age group to see matching courses.")}
+            {variant === "polaroid" && (
+              <svg
+                aria-hidden
+                viewBox="0 0 200 12"
+                preserveAspectRatio="none"
+                className="mt-1 h-3 w-full max-w-[420px]"
+              >
+                <path d={WAVE} fill="none" stroke="#FF6700" strokeWidth="2.5" strokeLinecap="round" />
+              </svg>
+            )}
+            <p className={`mt-3 text-base font-semibold ${INK}`}>
+              {hasSelection ? (
+                variant === "tickets" ? (
+                  <>
+                    {tr(`كورسات ${trackName} لسن`, `${trackName} courses for ages`)}{" "}
+                    <AgeNum value={ageNum} /> {ageUnit}.
+                  </>
+                ) : (
+                  <>
+                    {tr("مناسبة لسن", "Suitable for ages")} <AgeNum value={ageNum} /> {ageUnit}.
+                  </>
+                )
+              ) : (
+                tr("اختار المسار والسن عشان نعرضلك الكورس المناسب.", "Pick a track and an age to see matching courses.")
+              )}
             </p>
           </div>
 
-          {selectedFolder && (
-            <div className="flex flex-wrap gap-3">
-              <CustomSelect
-                label={tr("المسار", "Track")}
-                value={selectedFolder._id}
-                onChange={handleFolderSelect}
-                options={folders.map((f) => ({ value: f._id, label: f.name }))}
-              />
-              <CustomSelect
-                label={tr("الفئة العمرية", "Age group")}
-                value={selectedAge?._id ?? ""}
-                onChange={handleAgeSelect}
-                options={pageAgeOptions
-                  .filter((o) => o.count > 0)
-                  .map(({ age }) => ({
-                    value: age._id,
-                    label: getAgeDisplay(age.age_range, locale),
-                  }))}
-              />
-            </div>
+          {hasSelection && (
+            <FilterChips
+              variant={variant}
+              isAr={isAr}
+              trackName={trackName}
+              ageLabel={ageLabel}
+              onTrack={() => openWizard(1)}
+              onAge={() => openWizard(2)}
+            />
           )}
         </div>
 
-        {/* Toolbar */}
-        {hasSelection && (
-          <div
-            className={`mt-7 flex flex-wrap items-center justify-between gap-3 border-y py-3.5 text-sm ${EDGE} ${MUTED}`}
-          >
-            <span>
-              {tr("عرض", "Showing")}{" "}
-              <b className={INK}>{visibleStages.length}</b>{" "}
-              {tr("كورسات", "courses")}
-            </span>
-            <CustomSelect
-              variant="inline"
-              label={tr("الترتيب:", "Sort:")}
-              value={sort}
-              onChange={(v) => setSort(v as SortKey)}
-              options={[
-                { value: "fit", label: tr("الأنسب لعمر الطالب", "Best fit for age") },
-                { value: "lessons-desc", label: tr("الأكثر دروسًا", "Most lessons") },
-                { value: "lessons-asc", label: tr("الأقل دروسًا", "Fewest lessons") },
-              ]}
-            />
-          </div>
-        )}
-
         {/* Empty states */}
         {!hasSelection && (
-          <div
-            className={`mt-8 rounded-2xl border bg-white px-6 py-16 text-center dark:bg-darklight ${EDGE}`}
-          >
+          <div className="mt-10 rounded-3xl bg-white px-6 py-16 text-center shadow-[0_6px_0_0_#D3D0C6] dark:bg-darklight dark:shadow-[0_6px_0_0_#05080d]">
             <FolderOpen className={`mx-auto mb-3 h-10 w-10 ${MUTED}`} />
-            <p className={`mb-5 text-base font-semibold ${INK}`}>
+            <p className={`mb-5 text-lg font-black ${INK}`}>
               {folders.length === 0
                 ? tr("لسه مفيش مسارات مضافة", "No tracks yet")
-                : tr("لسه ما اخترتش المسار والفئة العمرية", "No track or age group selected yet")}
+                : tr("لسه ما اخترتش المسار والسن", "No track or age selected yet")}
             </p>
             {folders.length > 0 && (
-              <button type="button" onClick={() => openWizard(1)} className={BTN_PRIMARY}>
-                {tr("اختر المسار", "Choose a track")}
-                <ForwardArrow className="h-4 w-4" />
+              <button type="button" onClick={() => openWizard(1)} className={BTN}>
+                {tr("اختار المسار", "Choose a track")}
+                <ForwardArrow className="h-4 w-4" strokeWidth={3} />
               </button>
             )}
           </div>
         )}
 
-        {hasSelection && visibleStages.length === 0 && (
-          <div
-            className={`mt-8 rounded-2xl border bg-white px-6 py-14 text-center dark:bg-darklight ${EDGE}`}
-          >
-            <p className={`text-base font-semibold ${INK}`}>
+        {hasSelection && n === 0 && (
+          <div className="mt-10 rounded-3xl bg-white px-6 py-14 text-center dark:bg-darklight">
+            <p className={`text-lg font-black ${INK}`}>
               {tr("مفيش كورسات متاحة هنا دلوقتي.", "No courses available here yet.")}
             </p>
           </div>
         )}
 
-        {/* Courses grid */}
-        {hasSelection && visibleStages.length > 0 && (
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visibleStages.map((stage) => {
-              const idx = orderedStages.indexOf(stage);
-              const stageNo = String(idx + 1).padStart(2, "0");
-              return (
-                <button
-                  key={stage._id || idx}
-                  type="button"
-                  onClick={() => setSelectedStage({ stage, index: idx })}
-                  className={`group flex flex-col overflow-hidden rounded-xl border bg-white text-start transition duration-200 hover:-translate-y-1 hover:shadow-lg dark:bg-darklight dark:hover:shadow-black/40 ${EDGE}`}
-                >
-                  <StageVisual index={idx} className="h-[190px]" glyphClass="text-6xl">
-                    <AgeTag label={ageLabel} className="absolute start-4 top-4" />
-                  </StageVisual>
-
-                  <div className="flex flex-1 flex-col p-6">
-                    <span className={`text-xs font-bold ${EYEBROW}`}>
-                      {tr("المرحلة", "Stage")} {stageNo}
-                    </span>
-                    <h3 className={`mt-1.5 text-xl font-semibold leading-snug ${INK}`}>
-                      {isAr ? stage.title_ar : stage.title_en}
-                    </h3>
-                    <p className={`mt-2 line-clamp-2 text-sm leading-relaxed ${MUTED}`}>
-                      {isAr ? stage.description_ar : stage.description_en}
-                    </p>
-
-                    <div
-                      className={`mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t pt-4 text-[13px] ${EDGE} ${MUTED}`}
-                    >
-                      <span>{stage.duration}</span>
-                      <span aria-hidden>•</span>
-                      <span>
-                        {stage.lessons_count} {tr("درسًا", "lessons")}
-                      </span>
-                      <span aria-hidden>•</span>
-                      <span>
-                        {stage.projects_count} {tr("مشاريع", "projects")}
-                      </span>
-                    </div>
-
-                    <div
-                      className={`mt-4 flex items-center gap-1.5 border-t pt-4 text-sm font-semibold text-[#004E5B] dark:text-[#7FB6C0] ${EDGE}`}
-                    >
-                      {tr("عرض التفاصيل", "View details")}
-                      <ForwardArrow className="h-4 w-4 transition-transform group-hover:-translate-x-0.5 rtl:group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5" />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        {/* Cards */}
+        {hasSelection && n > 0 && (
+          <div className={`mt-10 ${gridCls}`}>{orderedStages.map((st, i) => renderCard(st, i))}</div>
         )}
       </div>
 
@@ -939,7 +909,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
         <StageModal
           stage={selectedStage.stage}
           index={selectedStage.index}
-          trackName={selectedFolder?.name ?? ""}
+          trackName={trackName}
           ageLabel={ageLabel}
           onClose={() => setSelectedStage(null)}
           onEnroll={handleEnroll}

@@ -29,7 +29,7 @@ export interface CurriculumStage {
   category_id?: { _id?: string } | string | null;
   media_url?: string;
   difficulty_level?: string;
-  /** اختياري: لو ضفتهم في الموديل هيظهروا في "ما سيتعلمه الطالب" */
+  /** اختياري: لو ضفتهم في الموديل هيظهروا في "هيتعلم إيه؟" */
   outcomes_en?: string[];
   outcomes_ar?: string[];
 }
@@ -50,11 +50,10 @@ interface StageModalProps {
 
 export const STAGE_GLYPHS = ['</>', '{ }', '▶', 'Aa', '★', '01'];
 
-export const STAGE_TINTS = [
-  'bg-[#E3EEF0] dark:bg-[#12303A]',
-  'bg-[#FCE9DC] dark:bg-[#3A2418]',
-  'bg-[#E8EEE3] dark:bg-[#1C2E22]',
-];
+/** ألوان بلاطات المراحل (بتتكرر كل 6) */
+export const TILE_COLORS = ['#FFB9A0', '#FEAF00', '#8FD1C9', '#FF6700', '#FFB9A0', '#FEAF00'];
+
+const INK = '#00303A';
 
 /** "9–12 سنة" → { num: "9–12", unit: "سنة" } */
 export function splitAge(s: string): { num: string; unit: string } {
@@ -68,56 +67,6 @@ export function AgeNum({ value }: { value: string }) {
     <bdi dir="ltr" className="inline-block">
       {value}
     </bdi>
-  );
-}
-
-export function AgeTag({ label, className = '' }: { label: string; className?: string }) {
-  const { num, unit } = splitAge(label);
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-bold text-[#0F2A30] shadow-sm dark:bg-[#0b1116] dark:text-white ${className}`}
-    >
-      <AgeNum value={num} />
-      {unit && <span>{unit}</span>}
-    </span>
-  );
-}
-
-/** المساحة الملونة (دوائر + رمز) اللي فوق الكارت وجنب المودال */
-export function StageVisual({
-  index,
-  className = '',
-  glyphClass = 'text-6xl',
-  children,
-}: {
-  index: number;
-  className?: string;
-  glyphClass?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div
-      dir="ltr"
-      className={`relative flex items-center justify-center overflow-hidden ${
-        STAGE_TINTS[index % STAGE_TINTS.length]
-      } ${className}`}
-    >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -bottom-[180px] -left-[180px] h-[360px] w-[360px] rounded-full border border-[#4A7C85]/25 dark:border-white/10"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -bottom-[120px] -left-[120px] h-[240px] w-[240px] rounded-full border border-[#4A7C85]/25 dark:border-white/10"
-      />
-      <span
-        aria-hidden
-        className={`relative select-none font-serif font-light text-[#4A7C85] dark:text-[#7FB6C0] ${glyphClass}`}
-      >
-        {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
-      </span>
-      {children}
-    </div>
   );
 }
 
@@ -136,7 +85,7 @@ const StageModal = memo(
           gsap.fromTo(modalRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
           gsap.fromTo(
             contentRef.current,
-            { opacity: 0, scale: 0.97, y: 14 },
+            { opacity: 0, scale: 0.96, y: 16 },
             { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: 'power3.out' },
           );
         }
@@ -148,7 +97,7 @@ const StageModal = memo(
       if (contentRef.current) {
         gsap.to(contentRef.current, {
           opacity: 0,
-          scale: 0.97,
+          scale: 0.96,
           y: 12,
           duration: 0.18,
           onComplete: onClose,
@@ -175,109 +124,127 @@ const StageModal = memo(
 
     const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
 
+    // بنبني النقط من بيانات المرحلة الموجودة (من غير ما نحتاج حقول جديدة في الموديل)
+    const plat = stage.platform || tr('البرمجة', 'coding');
     const fallbackOutcomes = isAr
-      ? ['بناء لعبة متكاملة', 'التفكير المنطقي', 'حل المشكلات', 'مشروع تخرج وشهادة إتمام']
-      : ['Build a complete game', 'Logical thinking', 'Problem solving', 'Graduation project & certificate'];
+      ? [
+          `تعلّم ${plat}`,
+          `${stage.projects_count} مشاريع عملية`,
+          `${stage.lessons_count} درس تفاعلي`,
+          'شهادة إتمام',
+        ]
+      : [
+          `Learn ${plat}`,
+          `${stage.projects_count} hands-on projects`,
+          `${stage.lessons_count} interactive lessons`,
+          'Completion certificate',
+        ];
     const customOutcomes = isAr ? stage.outcomes_ar : stage.outcomes_en;
     const outcomes = customOutcomes && customOutcomes.length > 0 ? customOutcomes : fallbackOutcomes;
 
-    const dur = splitAge(stage.duration);
     const stats = [
-      { value: dur.num || stage.duration, label: dur.unit || tr('أسابيع', 'weeks') },
-      { value: String(stage.lessons_count), label: tr('درسًا', 'lessons') },
+      { value: stage.duration, label: tr('المدة', 'Duration') },
+      { value: String(stage.lessons_count), label: tr('درس', 'lessons') },
       { value: String(stage.projects_count), label: tr('مشاريع', 'projects') },
     ];
 
-    const stageNo = String(index + 1).padStart(2, '0');
+    const tile = TILE_COLORS[index % TILE_COLORS.length];
+    const { num: ageNum, unit: ageUnit } = splitAge(ageLabel);
 
     return (
       <div
         ref={modalRef}
         dir={isAr ? 'rtl' : 'ltr'}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A30]/60 p-3 backdrop-blur-[2px] dark:bg-black/70 sm:p-5"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/75 p-3 backdrop-blur-sm sm:p-5"
         onClick={handleClose}
       >
         <div
           ref={contentRef}
           role="dialog"
           aria-modal="true"
-          className="relative flex max-h-[92vh] w-full max-w-[1020px] flex-col overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-darklight md:min-h-[520px] md:flex-row md:overflow-hidden"
+          aria-label={isAr ? stage.title_ar : stage.title_en}
+          className="relative flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-y-auto rounded-[28px] bg-[#FFF3E0] shadow-2xl dark:bg-[#0d1d24] md:min-h-[520px] md:flex-row md:overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Visual side */}
-          <StageVisual
-            index={index}
-            glyphClass="text-7xl md:text-8xl"
-            className="h-40 shrink-0 md:h-auto md:w-[36%]"
+          <div
+            dir="ltr"
+            className="relative flex h-64 shrink-0 flex-col justify-between overflow-hidden p-6 md:h-auto md:w-[36%] md:p-8"
+            style={{ backgroundColor: tile, color: INK }}
           >
-            <AgeTag label={ageLabel} className="absolute start-5 top-5" />
-          </StageVisual>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -left-14 -top-16 h-[300px] w-[300px] rounded-full bg-white/30"
+            />
+            <span
+              aria-hidden
+              className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-8xl"
+            >
+              {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
+            </span>
+
+            <div dir={isAr ? 'rtl' : 'ltr'} className="relative">
+              <span className="inline-flex rounded-full bg-[#00303A] px-3 py-1 text-xs font-black text-white">
+                <AgeNum value={ageNum} />
+                {ageUnit && <span className="ms-1">{ageUnit}</span>}
+              </span>
+              <h3 className="mt-3 text-3xl font-black leading-tight md:text-[34px]">
+                {isAr ? stage.title_ar : stage.title_en}
+              </h3>
+              {trackName && <p className="mt-1 text-sm font-bold opacity-70">{trackName}</p>}
+            </div>
+          </div>
 
           {/* Content side */}
-          <div className="relative flex flex-1 flex-col p-6 sm:p-10">
+          <div className="relative flex flex-1 flex-col p-6 text-[#00303A] dark:text-white sm:p-9">
             <button
               type="button"
               onClick={handleClose}
               aria-label={tr('إغلاق', 'Close')}
-              className="absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-[#E7E4DC] bg-white text-[#5F6B6F] transition hover:bg-[#F0F5F5] dark:border-[#2b333d] dark:bg-darkmode dark:text-darkmuted dark:hover:bg-[#0f2a31] sm:end-8 sm:top-8"
+              className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#00303A] transition hover:bg-white dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <div className="pe-12">
-              <p className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
-                {tr('المرحلة', 'Stage')} {stageNo} · {trackName}
-              </p>
-              <h3 className="mt-2 text-2xl font-bold leading-snug text-[#0F2A30] dark:text-white sm:text-3xl">
-                {isAr ? stage.title_ar : stage.title_en}
-              </h3>
-            </div>
-
-            <p className="mt-4 text-[15px] leading-loose text-[#5F6B6F] dark:text-darkmuted">
+            <p className="mt-6 text-[15px] leading-loose text-[#00303A]/70 dark:text-darkmuted md:mt-2">
               {isAr ? stage.description_ar : stage.description_en}
             </p>
 
-            <h4 className="mb-3 mt-7 text-base font-bold text-[#0F2A30] dark:text-white">
-              {tr('ما سيتعلمه الطالب', 'What the student will learn')}
-            </h4>
-            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <h4 className="mb-3 mt-6 text-xl font-black">{tr('هيتعلم إيه؟', 'What will they learn?')}</h4>
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
               {outcomes.map((o, i) => (
-                <li
-                  key={i}
-                  className="flex items-center gap-2.5 text-sm text-[#0F2A30] dark:text-white"
-                >
-                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[#004E5B] text-[#004E5B] dark:border-[#7FB6C0] dark:text-[#7FB6C0]">
-                    <Check className="h-3 w-3" strokeWidth={3} />
-                  </span>
+                <li key={i} className="flex items-center gap-2 text-sm font-extrabold">
+                  <Check className="h-4 w-4 shrink-0 text-[#FF6700]" strokeWidth={3.5} />
                   <span>{o}</span>
                 </li>
               ))}
             </ul>
 
-            {/* Stats */}
-            <dl className="mt-7 grid grid-cols-3 divide-x divide-[#E7E4DC] overflow-hidden rounded-lg border border-[#E7E4DC] rtl:divide-x-reverse dark:divide-[#2b333d] dark:border-[#2b333d]">
+            <dl className="mt-6 grid grid-cols-3 gap-3">
               {stats.map((s, i) => (
-                <div key={i} className="px-3 py-4 text-center">
-                  <dd className="font-serif text-3xl font-medium tabular-nums text-[#0F2A30] dark:text-white">
-                    <AgeNum value={s.value} />
-                  </dd>
-                  <dt className="mt-0.5 text-xs text-[#5F6B6F] dark:text-darkmuted">{s.label}</dt>
+                <div
+                  key={i}
+                  className="rounded-2xl bg-white px-2 py-3.5 text-center dark:bg-white/10"
+                >
+                  <dd className="text-xl font-black tabular-nums sm:text-2xl">{s.value}</dd>
+                  <dt className="mt-0.5 text-xs font-extrabold text-[#00303A]/65 dark:text-darkmuted">
+                    {s.label}
+                  </dt>
                 </div>
               ))}
             </dl>
 
-            {/* Footer */}
-            <div className="mt-auto flex flex-col gap-3 pt-8 sm:flex-row sm:items-center sm:gap-5">
+            <div className="mt-auto pt-8">
               <button
                 type="button"
                 onClick={() => onEnroll(stage)}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#004E5B] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#003b45] dark:bg-[#0E7C8F] dark:hover:bg-[#0b6677]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#FF6700] px-6 py-4 text-lg font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.99]"
               >
                 {t('curriculum.enrollNow') || tr('اشترك الآن', 'Enroll now')}
-                <ForwardArrow className="h-4 w-4" />
+                <ForwardArrow className="h-5 w-5" strokeWidth={3} />
               </button>
-              <p className="text-center text-xs text-[#5F6B6F] dark:text-darkmuted sm:text-start">
-                {t('curriculum.freeTrial') || tr('حصة تجريبية مجانية متاحة', 'Free trial session available')}
+              <p className="mt-2.5 text-center text-xs font-extrabold text-[#00303A]/70 dark:text-darkmuted">
+                {t('curriculum.freeTrial') || tr('متاح حصة تجريبية مجانية', 'Free trial session available')}
               </p>
             </div>
           </div>
