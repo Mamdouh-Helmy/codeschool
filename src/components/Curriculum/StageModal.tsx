@@ -1,20 +1,10 @@
 'use client';
-import { memo, useState, useCallback, useRef, useEffect } from 'react';
-import {
-  X,
-  BookOpen,
-  Code2,
-  Clock,
-  Layers,
-  FileText,
-  Target,
-  Calendar,
-  CheckCircle2,
-  ArrowUpRight,
-  Cpu,
-} from 'lucide-react';
+import { memo, useCallback, useEffect, useRef } from 'react';
+import { X, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface LanguageType {
   value?: string;
@@ -39,418 +29,263 @@ export interface CurriculumStage {
   category_id?: { _id?: string } | string | null;
   media_url?: string;
   difficulty_level?: string;
+  /** اختياري: لو ضفتهم في الموديل هيظهروا في "ما سيتعلمه الطالب" */
+  outcomes_en?: string[];
+  outcomes_ar?: string[];
 }
 
 interface StageModalProps {
   stage: CurriculumStage;
+  /** ترتيب المرحلة (يبدأ من 0) */
+  index: number;
+  trackName: string;
+  ageLabel: string;
   onClose: () => void;
   onEnroll: (stage: CurriculumStage) => void;
   t: (key: string) => string;
   locale: string;
 }
 
-type TabKey = 'overview' | 'curriculum' | 'skills' | 'timeline';
+// ─── Shared design pieces (بيستخدمها CurriculumTimeline كمان) ─────────────────
 
-// ─── Sticker tokens (نفس CurriculumTimeline) ─────────────────────────────────
-const PALETTE = ['#FFB9A0', '#FEAF00', '#FF6700', '#8FD1C9'];
-const INK = '#00303A';
+export const STAGE_GLYPHS = ['</>', '{ }', '▶', 'Aa', '★', '01'];
 
-const LINE = 'border-secondary dark:border-[#3b4551]';
-const LINE_INK = 'border-secondary dark:border-[#05080d]';
+export const STAGE_TINTS = [
+  'bg-[#E3EEF0] dark:bg-[#12303A]',
+  'bg-[#FCE9DC] dark:bg-[#3A2418]',
+  'bg-[#E8EEE3] dark:bg-[#1C2E22]',
+];
 
-const STICKER = `rounded-2xl border-2 ${LINE} shadow-sticker dark:shadow-[5px_5px_0_0_#0d5f6e]`;
-const BOX = `rounded-xl border-2 ${LINE} bg-white dark:bg-darklight`;
-const TAG_BASE = 'inline-block rounded-full border-2 px-3 text-[13px] font-extrabold';
+/** "9–12 سنة" → { num: "9–12", unit: "سنة" } */
+export function splitAge(s: string): { num: string; unit: string } {
+  const m = (s || '').match(/^\s*([\d٠-٩][\d٠-٩\s–—\-+]*)\s*(.*)$/);
+  return m ? { num: m[1].trim(), unit: m[2].trim() } : { num: s || '', unit: '' };
+}
 
-const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProps) => {
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabKey>('overview');
-  const modalRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  const isAr = locale === 'ar';
-
-  useGSAP(
-    () => {
-      if (modalRef.current && contentRef.current) {
-        gsap.fromTo(modalRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
-        gsap.fromTo(
-          contentRef.current,
-          { opacity: 0, scale: 0.97, y: 14 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: 'power3.out' },
-        );
-      }
-    },
-    { scope: modalRef },
+/** الأرقام دايماً LTR عشان "9–12" ما تتعكسش جوه سياق عربي */
+export function AgeNum({ value }: { value: string }) {
+  return (
+    <bdi dir="ltr" className="inline-block">
+      {value}
+    </bdi>
   );
+}
 
-  const handleClose = useCallback(() => {
-    if (contentRef.current) {
-      gsap.to(contentRef.current, {
-        opacity: 0,
-        scale: 0.97,
-        y: 12,
-        duration: 0.18,
-        onComplete: onClose,
-      });
-    } else {
-      onClose();
-    }
-  }, [onClose]);
+export function AgeTag({ label, className = '' }: { label: string; className?: string }) {
+  const { num, unit } = splitAge(label);
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-bold text-[#0F2A30] shadow-sm dark:bg-[#0b1116] dark:text-white ${className}`}
+    >
+      <AgeNum value={num} />
+      {unit && <span>{unit}</span>}
+    </span>
+  );
+}
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [handleClose]);
-
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, []);
-
-  const getLanguageType = () =>
-    typeof stage.language_type === 'object'
-      ? isAr
-        ? (stage.language_type as LanguageType).ar
-        : (stage.language_type as LanguageType).en
-      : stage.language_type;
-
-  const tabs: Array<{ key: TabKey; label: string; icon: typeof FileText }> = [
-    { key: 'overview', label: isAr ? 'نظرة عامة' : 'Overview', icon: FileText },
-    { key: 'curriculum', label: isAr ? 'المنهج' : 'Curriculum', icon: BookOpen },
-    { key: 'skills', label: isAr ? 'المهارات' : 'Skills', icon: Target },
-    { key: 'timeline', label: isAr ? 'خطة التعلم' : 'Learning Plan', icon: Calendar },
-  ];
-
-  const curriculumMetrics = [
-    { title: isAr ? 'الدروس التفاعلية' : 'Interactive Lessons', count: stage.lessons_count },
-    { title: isAr ? 'المشاريع العملية' : 'Hands-on Projects', count: stage.projects_count },
-    { title: isAr ? 'التحديات البرمجية' : 'Coding Challenges', count: Math.floor(stage.lessons_count * 1.5) },
-    { title: isAr ? 'الاختبارات التقييمية' : 'Assessments', count: Math.max(1, Math.floor(stage.lessons_count / 2)) },
-  ];
-
-  const skillsList = [
-    { skill: isAr ? 'التفكير المنطقي' : 'Logical Thinking', progress: 95 },
-    { skill: isAr ? 'حل المشكلات' : 'Problem Solving', progress: 90 },
-    { skill: isAr ? 'الإبداع والتصميم' : 'Creativity & Design', progress: 85 },
-    { skill: isAr ? 'التفكير الحسابي' : 'Computational Thinking', progress: 92 },
-    { skill: isAr ? 'العمل الجماعي' : 'Team Collaboration', progress: 78 },
-  ];
-
-  const timelineWeeks = [
-    {
-      week: 1,
-      title: isAr ? 'المقدمة والأساسيات' : 'Introduction & Basics',
-      topics: isAr
-        ? ['مقدمة في البرمجة', 'التعرف على الواجهة', 'بناء أول مشروع']
-        : ['Programming Introduction', 'Workspace Tour', 'First Project'],
-    },
-    {
-      week: 2,
-      title: isAr ? 'المفاهيم الأساسية' : 'Core Concepts',
-      topics: isAr
-        ? ['المتغيرات والبيانات', 'الحلقات التكرارية', 'الجمل الشرطية']
-        : ['Variables & Data', 'Loops', 'Conditionals'],
-    },
-    {
-      week: 3,
-      title: isAr ? 'التطبيق وبناء الألعاب' : 'Practical Building',
-      topics: isAr
-        ? ['تطوير لعبة تفاعلية', 'التحكم في الأحداث والحركة']
-        : ['Interactive Game Logic', 'Events & Motion'],
-    },
-    {
-      week: 4,
-      title: isAr ? 'المشروع النهائي والعرض' : 'Final Project & Showcase',
-      topics: isAr
-        ? ['تحسين التجربة والمؤثرات', 'اختبار الأخطاء', 'عرض مشروع التخرج']
-        : ['Polish & Effects', 'Debugging', 'Graduation Showcase'],
-    },
-  ];
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'overview':
-        return (
-          <div className="space-y-5">
-            <div>
-              <h4 className="mb-2 text-base font-black text-secondary dark:text-white">
-                {isAr ? 'عن المرحلة دي' : 'About this stage'}
-              </h4>
-              <p className="text-sm leading-relaxed text-secondary/80 dark:text-darkmuted">
-                {isAr ? stage.description_ar : stage.description_en}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(isAr
-                ? [
-                    'تطبيق عملي مباشر في كل حصة',
-                    'متابعة فردية من مدرب متخصص',
-                    'مشاريع حقيقية تضاف للبورتفوليو',
-                    'شهادة إتمام ومشروع تخرج',
-                  ]
-                : [
-                    'Live hands-on practice every session',
-                    'Dedicated guidance from an instructor',
-                    'Real projects added to the portfolio',
-                    'Completion certificate & final showcase',
-                  ]
-              ).map((point, idx) => (
-                <div
-                  key={idx}
-                  className={`${BOX} flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold text-secondary dark:text-white`}
-                >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
-                  <span>{point}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-
-      case 'curriculum':
-        return (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {curriculumMetrics.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-xl border-2 p-4 text-center ${LINE_INK}`}
-                  style={{ backgroundColor: PALETTE[idx % PALETTE.length], color: INK }}
-                >
-                  <div className="text-3xl font-black tabular-nums">{item.count}</div>
-                  <div className="mt-1 text-xs font-extrabold">{item.title}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className={`${BOX} space-y-2 p-4`}>
-              <h4 className="text-base font-black text-secondary dark:text-white">
-                {isAr ? 'المحتوى' : 'What is included'}
-              </h4>
-              <div className="grid grid-cols-1 gap-2 text-sm font-semibold text-secondary/80 dark:text-darkmuted sm:grid-cols-2">
-                {(isAr
-                  ? ['شرح تفاعلي مباشر', 'تمارين عملية وتحديات', 'مشاريع تطبيقية متدرجة', 'تقييمات متابعة دورية']
-                  : ['Live interactive instruction', 'Practical exercises & challenges', 'Progressive real projects', 'Periodic progress assessments']
-                ).map((line, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className={`h-2 w-2 shrink-0 rounded-sm border-2 bg-[#FEAF00] ${LINE_INK}`} />
-                    <span>{line}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'skills':
-        return (
-          <div className="space-y-3">
-            {skillsList.map((item, idx) => (
-              <div key={idx} className={`${BOX} p-3.5`}>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-extrabold text-secondary dark:text-white">{item.skill}</span>
-                  <span className="font-black tabular-nums text-secondary dark:text-white">
-                    {item.progress}%
-                  </span>
-                </div>
-                <div
-                  className={`h-3 w-full overflow-hidden rounded-full border-2 bg-[#FFF4E3] dark:bg-darkmode ${LINE}`}
-                >
-                  <div
-                    className="h-full bg-primary transition-all duration-700"
-                    style={{ width: `${item.progress}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        );
-
-      case 'timeline':
-        return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {timelineWeeks.map((week, i) => (
-              <div key={week.week} className={`${BOX} space-y-2.5 p-4`}>
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 text-sm font-black ${LINE_INK}`}
-                    style={{ backgroundColor: PALETTE[i % PALETTE.length], color: INK }}
-                  >
-                    {week.week}
-                  </span>
-                  <h4 className="text-sm font-black text-secondary dark:text-white">{week.title}</h4>
-                </div>
-                <ul className="space-y-1.5 text-xs font-semibold text-secondary/80 dark:text-darkmuted">
-                  {week.topics.map((topic, k) => (
-                    <li key={k} className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary dark:bg-darkmuted" />
-                      <span>{topic}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        );
-    }
-  };
-
-  const detailRows = [
-    {
-      icon: Cpu,
-      label: isAr ? 'المستوى' : 'Level',
-      value: stage.difficulty_level || (isAr ? 'مبتدئ' : 'Beginner'),
-    },
-    { icon: Clock, label: isAr ? 'المدة' : 'Duration', value: stage.duration },
-    { icon: Code2, label: isAr ? 'نوع البرمجة' : 'Track', value: getLanguageType() },
-    { icon: BookOpen, label: t('curriculum.lessons') || (isAr ? 'الدروس' : 'Lessons'), value: stage.lessons_count },
-    { icon: Layers, label: t('curriculum.projects') || (isAr ? 'المشاريع' : 'Projects'), value: stage.projects_count },
-  ];
-
+/** المساحة الملونة (دوائر + رمز) اللي فوق الكارت وجنب المودال */
+export function StageVisual({
+  index,
+  className = '',
+  glyphClass = 'text-6xl',
+  children,
+}: {
+  index: number;
+  className?: string;
+  glyphClass?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div
-      ref={modalRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/75 p-3 dark:bg-black/70 sm:p-5"
-      onClick={handleClose}
+      dir="ltr"
+      className={`relative flex items-center justify-center overflow-hidden ${
+        STAGE_TINTS[index % STAGE_TINTS.length]
+      } ${className}`}
     >
-      <div
-        ref={contentRef}
-        role="dialog"
-        aria-modal="true"
-        className={`relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden bg-[#FFF4E3] dark:bg-darkmode ${STICKER}`}
-        onClick={(e) => e.stopPropagation()}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -bottom-[180px] -left-[180px] h-[360px] w-[360px] rounded-full border border-[#4A7C85]/25 dark:border-white/10"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -bottom-[120px] -left-[120px] h-[240px] w-[240px] rounded-full border border-[#4A7C85]/25 dark:border-white/10"
+      />
+      <span
+        aria-hidden
+        className={`relative select-none font-serif font-light text-[#4A7C85] dark:text-[#7FB6C0] ${glyphClass}`}
       >
-        {/* Header */}
+        {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+
+const StageModal = memo(
+  ({ stage, index, trackName, ageLabel, onClose, onEnroll, t, locale }: StageModalProps) => {
+    const modalRef = useRef<HTMLDivElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+    const isAr = locale === 'ar';
+    const tr = (ar: string, en: string) => (isAr ? ar : en);
+
+    useGSAP(
+      () => {
+        if (modalRef.current && contentRef.current) {
+          gsap.fromTo(modalRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+          gsap.fromTo(
+            contentRef.current,
+            { opacity: 0, scale: 0.97, y: 14 },
+            { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: 'power3.out' },
+          );
+        }
+      },
+      { scope: modalRef },
+    );
+
+    const handleClose = useCallback(() => {
+      if (contentRef.current) {
+        gsap.to(contentRef.current, {
+          opacity: 0,
+          scale: 0.97,
+          y: 12,
+          duration: 0.18,
+          onComplete: onClose,
+        });
+      } else {
+        onClose();
+      }
+    }, [onClose]);
+
+    useEffect(() => {
+      const handleEscape = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') handleClose();
+      };
+      document.addEventListener('keydown', handleEscape);
+      return () => document.removeEventListener('keydown', handleEscape);
+    }, [handleClose]);
+
+    useEffect(() => {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = 'unset';
+      };
+    }, []);
+
+    const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
+
+    const fallbackOutcomes = isAr
+      ? ['بناء لعبة متكاملة', 'التفكير المنطقي', 'حل المشكلات', 'مشروع تخرج وشهادة إتمام']
+      : ['Build a complete game', 'Logical thinking', 'Problem solving', 'Graduation project & certificate'];
+    const customOutcomes = isAr ? stage.outcomes_ar : stage.outcomes_en;
+    const outcomes = customOutcomes && customOutcomes.length > 0 ? customOutcomes : fallbackOutcomes;
+
+    const dur = splitAge(stage.duration);
+    const stats = [
+      { value: dur.num || stage.duration, label: dur.unit || tr('أسابيع', 'weeks') },
+      { value: String(stage.lessons_count), label: tr('درسًا', 'lessons') },
+      { value: String(stage.projects_count), label: tr('مشاريع', 'projects') },
+    ];
+
+    const stageNo = String(index + 1).padStart(2, '0');
+
+    return (
+      <div
+        ref={modalRef}
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A30]/60 p-3 backdrop-blur-[2px] dark:bg-black/70 sm:p-5"
+        onClick={handleClose}
+      >
         <div
-          className={`flex items-center justify-between gap-4 border-b-2 bg-[#FEAF00] px-5 py-4 text-secondary sm:px-7 ${LINE_INK}`}
+          ref={contentRef}
+          role="dialog"
+          aria-modal="true"
+          className="relative flex max-h-[92vh] w-full max-w-[1020px] flex-col overflow-y-auto rounded-2xl bg-white shadow-2xl dark:bg-darklight md:min-h-[520px] md:flex-row md:overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
         >
-          <div className="min-w-0">
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className={`${TAG_BASE} bg-white border-secondary dark:border-[#05080d]`}>
-                {stage.platform}
-              </span>
-              <span className="text-xs font-extrabold">{getLanguageType()}</span>
-            </div>
-            <h3 className="truncate text-xl font-black sm:text-2xl">
-              {isAr ? stage.title_ar : stage.title_en}
-            </h3>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label={isAr ? 'إغلاق' : 'Close'}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 bg-white text-secondary transition hover:bg-secondary hover:text-white dark:border-[#05080d] dark:hover:bg-[#05080d] ${'border-secondary'}`}
+          {/* Visual side */}
+          <StageVisual
+            index={index}
+            glyphClass="text-7xl md:text-8xl"
+            className="h-40 shrink-0 md:h-auto md:w-[36%]"
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+            <AgeTag label={ageLabel} className="absolute start-5 top-5" />
+          </StageVisual>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-7">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-8">
-              {stage.media_url && (
-                <div className={`overflow-hidden rounded-xl border-2 bg-white dark:bg-darklight ${LINE}`}>
-                  {stage.media_url.includes('youtube') || stage.media_url.includes('vimeo') ? (
-                    <div className="aspect-video">
-                      <iframe src={stage.media_url} className="h-full w-full" allowFullScreen loading="lazy" />
-                    </div>
-                  ) : (
-                    <div className="relative h-52 sm:h-64">
-                      <img
-                        src={stage.media_url}
-                        alt={isAr ? stage.title_ar : stage.title_en}
-                        className={`h-full w-full object-cover transition-opacity duration-300 ${
-                          imageLoaded ? 'opacity-100' : 'opacity-0'
-                        }`}
-                        onLoad={() => setImageLoaded(true)}
-                      />
-                      {!imageLoaded && <div className="absolute inset-0 animate-pulse bg-slate-200 dark:bg-dark_input" />}
-                    </div>
-                  )}
-                </div>
-              )}
+          {/* Content side */}
+          <div className="relative flex flex-1 flex-col p-6 sm:p-10">
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label={tr('إغلاق', 'Close')}
+              className="absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-[#E7E4DC] bg-white text-[#5F6B6F] transition hover:bg-[#F0F5F5] dark:border-[#2b333d] dark:bg-darkmode dark:text-darkmuted dark:hover:bg-[#0f2a31] sm:end-8 sm:top-8"
+            >
+              <X className="h-4 w-4" />
+            </button>
 
-              <div>
-                <div className="flex flex-wrap items-center gap-2" role="tablist">
-                  {tabs.map((tab) => {
-                    const Icon = tab.icon;
-                    const active = activeTab === tab.key;
-                    return (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setActiveTab(tab.key)}
-                        className={`${TAG_BASE} inline-flex items-center gap-2 whitespace-nowrap py-1.5 text-sm transition ${
-                          active
-                            ? 'border-secondary bg-secondary text-white dark:border-[#FEAF00] dark:bg-[#FEAF00] dark:text-secondary'
-                            : 'border-secondary bg-white text-secondary hover:bg-[#FEAF00] dark:border-[#3b4551] dark:bg-darklight dark:text-white dark:hover:bg-darkmode'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-5">{renderTabContent()}</div>
-              </div>
+            <div className="pe-12">
+              <p className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
+                {tr('المرحلة', 'Stage')} {stageNo} · {trackName}
+              </p>
+              <h3 className="mt-2 text-2xl font-bold leading-snug text-[#0F2A30] dark:text-white sm:text-3xl">
+                {isAr ? stage.title_ar : stage.title_en}
+              </h3>
             </div>
 
-            {/* Sidebar */}
-            <aside className="lg:col-span-4">
-              <div className={`space-y-4 bg-white p-5 dark:bg-darklight ${STICKER}`}>
-                <h4 className="text-base font-black text-secondary dark:text-white">
-                  {t('curriculum.stageOverview') || (isAr ? 'تفاصيل المرحلة' : 'Stage details')}
-                </h4>
+            <p className="mt-4 text-[15px] leading-loose text-[#5F6B6F] dark:text-darkmuted">
+              {isAr ? stage.description_ar : stage.description_en}
+            </p>
 
-                <dl className="divide-y-2 divide-dashed divide-slate-300 text-sm dark:divide-[#2b333d]">
-                  {detailRows.map((row) => {
-                    const Icon = row.icon;
-                    return (
-                      <div key={row.label} className="flex items-center justify-between gap-2 py-2.5">
-                        <dt className="flex items-center gap-2 font-semibold text-secondary/80 dark:text-darkmuted">
-                          <Icon className="h-4 w-4 text-primary" />
-                          <span>{row.label}</span>
-                        </dt>
-                        <dd className="font-black tabular-nums text-secondary dark:text-white">{row.value}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
+            <h4 className="mb-3 mt-7 text-base font-bold text-[#0F2A30] dark:text-white">
+              {tr('ما سيتعلمه الطالب', 'What the student will learn')}
+            </h4>
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+              {outcomes.map((o, i) => (
+                <li
+                  key={i}
+                  className="flex items-center gap-2.5 text-sm text-[#0F2A30] dark:text-white"
+                >
+                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[#004E5B] text-[#004E5B] dark:border-[#7FB6C0] dark:text-[#7FB6C0]">
+                    <Check className="h-3 w-3" strokeWidth={3} />
+                  </span>
+                  <span>{o}</span>
+                </li>
+              ))}
+            </ul>
 
-                <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onEnroll(stage)}
-                    className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 bg-primary px-4 py-3 text-base font-black text-[#00303A] shadow-sticker-sm transition-all duration-150 hover:-translate-y-0.5 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none dark:shadow-[3px_3px_0_0_#0d5f6e] ${LINE_INK}`}
-                  >
-                    <span>{t('curriculum.enrollNow') || (isAr ? 'اشترك الآن' : 'Enroll now')}</span>
-                    <ArrowUpRight className="h-4 w-4" />
-                  </button>
-                  <p className="text-center text-xs font-bold text-secondary/80 dark:text-darkmuted">
-                    {t('curriculum.freeTrial') || (isAr ? 'متاح حصة تجريبية مجانية' : 'Free trial session available')}
-                  </p>
+            {/* Stats */}
+            <dl className="mt-7 grid grid-cols-3 divide-x divide-[#E7E4DC] overflow-hidden rounded-lg border border-[#E7E4DC] rtl:divide-x-reverse dark:divide-[#2b333d] dark:border-[#2b333d]">
+              {stats.map((s, i) => (
+                <div key={i} className="px-3 py-4 text-center">
+                  <dd className="font-serif text-3xl font-medium tabular-nums text-[#0F2A30] dark:text-white">
+                    <AgeNum value={s.value} />
+                  </dd>
+                  <dt className="mt-0.5 text-xs text-[#5F6B6F] dark:text-darkmuted">{s.label}</dt>
                 </div>
-              </div>
-            </aside>
+              ))}
+            </dl>
+
+            {/* Footer */}
+            <div className="mt-auto flex flex-col gap-3 pt-8 sm:flex-row sm:items-center sm:gap-5">
+              <button
+                type="button"
+                onClick={() => onEnroll(stage)}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#004E5B] px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#003b45] dark:bg-[#0E7C8F] dark:hover:bg-[#0b6677]"
+              >
+                {t('curriculum.enrollNow') || tr('اشترك الآن', 'Enroll now')}
+                <ForwardArrow className="h-4 w-4" />
+              </button>
+              <p className="text-center text-xs text-[#5F6B6F] dark:text-darkmuted sm:text-start">
+                {t('curriculum.freeTrial') || tr('حصة تجريبية مجانية متاحة', 'Free trial session available')}
+              </p>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
-});
+    );
+  },
+);
 
 StageModal.displayName = 'StageModal';
 
