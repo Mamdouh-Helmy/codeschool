@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef, useId } from "react";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FolderOpen, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -359,42 +359,180 @@ function SelectionWizard({
   );
 }
 
-// ─── Dropdown (select بشكل التصميم) ────────────────────────────────────────────
+// ─── Custom select (قايمة منسدلة مخصصة + كيبورد + إغلاق بالضغط بره) ───────────────
 
-function LabeledSelect({
+function CustomSelect({
   label,
   value,
   onChange,
   options,
   disabled,
+  variant = "field",
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
   disabled?: boolean;
+  variant?: "field" | "inline";
 }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const uid = useId();
+
+  const selectedIdx = options.findIndex((o) => o.value === value);
+  const selected = options[selectedIdx];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open && active >= 0) {
+      document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [open, active, uid]);
+
+  const openMenu = () => {
+    if (disabled || options.length === 0) return;
+    setActive(selectedIdx >= 0 ? selectedIdx : 0);
+    setOpen(true);
+  };
+
+  const choose = (i: number) => {
+    const o = options[i];
+    if (o) onChange(o.value);
+    setOpen(false);
+    btnRef.current?.focus();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        openMenu();
+      }
+      return;
+    }
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setActive((a) => Math.min(options.length - 1, a + 1));
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setActive((a) => Math.max(0, a - 1));
+        break;
+      case "Home":
+        e.preventDefault();
+        setActive(0);
+        break;
+      case "End":
+        e.preventDefault();
+        setActive(options.length - 1);
+        break;
+      case "Enter":
+      case " ":
+        e.preventDefault();
+        choose(active);
+        break;
+      case "Escape":
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        break;
+      case "Tab":
+        setOpen(false);
+        break;
+    }
+  };
+
+  const isField = variant === "field";
+
   return (
-    <label
-      className={`relative block min-w-[160px] rounded-lg border bg-white px-4 pb-2 pt-1.5 dark:bg-darklight ${EDGE}`}
-    >
-      <span className={`block text-[11px] ${MUTED}`}>{label}</span>
-      <select
-        value={value}
+    <div ref={rootRef} className={`relative ${isField ? "min-w-[170px]" : "inline-block"}`}>
+      <button
+        ref={btnRef}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${uid}-list`}
+        aria-activedescendant={open && active >= 0 ? `${uid}-opt-${active}` : undefined}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className={`w-full cursor-pointer appearance-none bg-transparent pe-6 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#004E5B]/40 ${INK}`}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={onKeyDown}
+        className={
+          isField
+            ? `flex w-full items-center justify-between gap-3 rounded-lg border bg-white px-4 pb-2 pt-1.5 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004E5B]/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-darklight ${
+                open ? "border-[#004E5B] dark:border-[#0E7C8F]" : `${EDGE} hover:border-[#004E5B]/40 dark:hover:border-[#0E7C8F]/50`
+              }`
+            : `inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#004E5B]/40 dark:hover:bg-white/10 ${MUTED}`
+        }
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} className="text-[#0F2A30]">
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        className={`pointer-events-none absolute end-3 top-1/2 h-3.5 w-3.5 translate-y-0.5 ${MUTED}`}
-      />
-    </label>
+        {isField ? (
+          <span className="min-w-0">
+            <span className={`block text-[11px] ${MUTED}`}>{label}</span>
+            <span className={`block truncate text-sm font-semibold ${INK}`}>
+              {selected?.label ?? "—"}
+            </span>
+          </span>
+        ) : (
+          <>
+            <span>{label}</span>
+            <span className={`font-semibold ${INK}`}>{selected?.label ?? "—"}</span>
+          </>
+        )}
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""} ${MUTED}`}
+        />
+      </button>
+
+      {open && (
+        <ul
+          id={`${uid}-list`}
+          role="listbox"
+          aria-label={label}
+          className={`absolute z-30 mt-2 max-h-64 min-w-full overflow-y-auto rounded-xl border bg-white p-1.5 shadow-xl dark:bg-darklight dark:shadow-black/50 ${EDGE} ${
+            isField ? "start-0" : "end-0 min-w-[210px]"
+          }`}
+        >
+          {options.map((o, i) => {
+            const isSel = o.value === value;
+            return (
+              <li
+                key={o.value}
+                id={`${uid}-opt-${i}`}
+                role="option"
+                aria-selected={isSel}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(i)}
+                className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+                  active === i ? "bg-[#F0F5F5] dark:bg-[#0f2a31]" : ""
+                } ${isSel ? `font-semibold ${INK}` : `${INK}`}`}
+              >
+                <span className="truncate">{o.label}</span>
+                {isSel && (
+                  <Check className="h-4 w-4 shrink-0 text-[#004E5B] dark:text-[#7FB6C0]" strokeWidth={3} />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -648,13 +786,13 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
 
           {selectedFolder && (
             <div className="flex flex-wrap gap-3">
-              <LabeledSelect
+              <CustomSelect
                 label={tr("المسار", "Track")}
                 value={selectedFolder._id}
                 onChange={handleFolderSelect}
                 options={folders.map((f) => ({ value: f._id, label: f.name }))}
               />
-              <LabeledSelect
+              <CustomSelect
                 label={tr("الفئة العمرية", "Age group")}
                 value={selectedAge?._id ?? ""}
                 onChange={handleAgeSelect}
@@ -679,24 +817,17 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
               <b className={INK}>{visibleStages.length}</b>{" "}
               {tr("كورسات", "courses")}
             </span>
-            <label className="inline-flex items-center gap-1.5">
-              <span>{tr("الترتيب:", "Sort:")}</span>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                className={`cursor-pointer bg-transparent text-sm outline-none ${INK}`}
-              >
-                <option value="fit" className="text-[#0F2A30]">
-                  {tr("الأنسب لعمر الطالب", "Best fit for age")}
-                </option>
-                <option value="lessons-desc" className="text-[#0F2A30]">
-                  {tr("الأكثر دروسًا", "Most lessons")}
-                </option>
-                <option value="lessons-asc" className="text-[#0F2A30]">
-                  {tr("الأقل دروسًا", "Fewest lessons")}
-                </option>
-              </select>
-            </label>
+            <CustomSelect
+              variant="inline"
+              label={tr("الترتيب:", "Sort:")}
+              value={sort}
+              onChange={(v) => setSort(v as SortKey)}
+              options={[
+                { value: "fit", label: tr("الأنسب لعمر الطالب", "Best fit for age") },
+                { value: "lessons-desc", label: tr("الأكثر دروسًا", "Most lessons") },
+                { value: "lessons-asc", label: tr("الأقل دروسًا", "Fewest lessons") },
+              ]}
+            />
           </div>
         )}
 
