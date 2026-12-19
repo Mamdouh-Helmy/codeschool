@@ -6,15 +6,12 @@ if (!MONGODB_URI) {
   throw new Error("❌ MONGODB_URI is not defined in .env");
 }
 
-type MongooseCache = {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-};
+if (!(global as any).mongoose) {
+  (global as any).mongoose = { conn: null, promise: null };
+}
+const cached = (global as any).mongoose;
 
-const g = global as unknown as { mongoose?: MongooseCache };
-const cached: MongooseCache = g.mongoose ?? (g.mongoose = { conn: null, promise: null });
-
-export const connectDB = async () => {
+export const connectDB = async (): Promise<any> => {
   if (cached.conn) return cached.conn;
 
   if (!cached.promise) {
@@ -29,13 +26,13 @@ export const connectDB = async () => {
   try {
     cached.conn = await cached.promise;
   } catch (err) {
-    cached.promise = null; // مهم: عشان المحاولة الجاية تفتح اتصال جديد
+    cached.promise = null; // عشان المحاولة الجاية تفتح اتصال جديد
     throw err;
   }
   return cached.conn;
 };
 
-export const getDatabase = async () => {
+export const getDatabase = async (): Promise<any> => {
   const conn = await connectDB();
   return conn.connection.db;
 };
