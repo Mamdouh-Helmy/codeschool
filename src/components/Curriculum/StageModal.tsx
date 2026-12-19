@@ -51,6 +51,17 @@ interface StageModalProps {
 
 type TabKey = 'overview' | 'curriculum' | 'skills' | 'timeline';
 
+// ─── Sticker tokens (same as CurriculumTimeline) ──────────────────────────────
+const PALETTE = ['#FFB9A0', '#FEAF00', '#FF6700', '#8FD1C9'];
+const INK = '#00303A';
+
+const STICKER =
+  'border-2 border-secondary rounded-2xl shadow-sticker dark:border-white/80 dark:shadow-sticker-dark';
+const BOX =
+  'rounded-xl border-2 border-secondary bg-white dark:border-white/80 dark:bg-darklight';
+const TAG_BASE =
+  'inline-block rounded-full border-2 border-secondary px-3 text-[13px] font-extrabold dark:border-white/80';
+
 const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
@@ -62,11 +73,11 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
   useGSAP(
     () => {
       if (modalRef.current && contentRef.current) {
-        gsap.fromTo(modalRef.current, { opacity: 0 }, { opacity: 1, duration: 0.25 });
+        gsap.fromTo(modalRef.current, { opacity: 0 }, { opacity: 1, duration: 0.2 });
         gsap.fromTo(
           contentRef.current,
-          { opacity: 0, scale: 0.96, y: 18 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.35, ease: 'power3.out' },
+          { opacity: 0, scale: 0.97, y: 14 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: 'power3.out' },
         );
       }
     },
@@ -77,9 +88,9 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
     if (contentRef.current) {
       gsap.to(contentRef.current, {
         opacity: 0,
-        scale: 0.96,
-        y: 16,
-        duration: 0.2,
+        scale: 0.97,
+        y: 12,
+        duration: 0.18,
         onComplete: onClose,
       });
     } else {
@@ -111,28 +122,16 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
 
   const tabs: Array<{ key: TabKey; label: string; icon: typeof FileText }> = [
     { key: 'overview', label: isAr ? 'نظرة عامة' : 'Overview', icon: FileText },
-    { key: 'curriculum', label: isAr ? 'المنهج الدراسي' : 'Curriculum', icon: BookOpen },
-    { key: 'skills', label: isAr ? 'المهارات المكتسبة' : 'Skills', icon: Target },
+    { key: 'curriculum', label: isAr ? 'المنهج' : 'Curriculum', icon: BookOpen },
+    { key: 'skills', label: isAr ? 'المهارات' : 'Skills', icon: Target },
     { key: 'timeline', label: isAr ? 'خطة التعلم' : 'Learning Plan', icon: Calendar },
   ];
 
   const curriculumMetrics = [
-    {
-      title: isAr ? 'الدروس التفاعلية' : 'Interactive Lessons',
-      count: stage.lessons_count,
-    },
-    {
-      title: isAr ? 'المشاريع العملية' : 'Hands-on Projects',
-      count: stage.projects_count,
-    },
-    {
-      title: isAr ? 'التحديات البرمجية' : 'Coding Challenges',
-      count: Math.floor(stage.lessons_count * 1.5),
-    },
-    {
-      title: isAr ? 'الاختبارات التقييمية' : 'Assessments',
-      count: Math.max(1, Math.floor(stage.lessons_count / 2)),
-    },
+    { title: isAr ? 'الدروس التفاعلية' : 'Interactive Lessons', count: stage.lessons_count },
+    { title: isAr ? 'المشاريع العملية' : 'Hands-on Projects', count: stage.projects_count },
+    { title: isAr ? 'التحديات البرمجية' : 'Coding Challenges', count: Math.floor(stage.lessons_count * 1.5) },
+    { title: isAr ? 'الاختبارات التقييمية' : 'Assessments', count: Math.max(1, Math.floor(stage.lessons_count / 2)) },
   ];
 
   const skillsList = [
@@ -180,34 +179,34 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
         return (
           <div className="space-y-5">
             <div>
-              <h4 className="text-sm font-bold text-MidnightNavyText dark:text-white mb-2">
-                {isAr ? 'وصف المرحلة' : 'About This Stage'}
+              <h4 className="mb-2 text-base font-black text-secondary dark:text-white">
+                {isAr ? 'عن المرحلة دي' : 'About this stage'}
               </h4>
-              <p className="text-sm text-SlateBlueText dark:text-darktext leading-relaxed">
+              <p className="text-sm leading-relaxed text-secondary/80 dark:text-darkmuted">
                 {isAr ? stage.description_ar : stage.description_en}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(isAr
                 ? [
                     'تطبيق عملي مباشر في كل حصة',
                     'متابعة فردية من مدرب متخصص',
-                    'بناء مشاريع حقيقية تضاف للبورتفوليو',
+                    'مشاريع حقيقية تضاف للبورتفوليو',
                     'شهادة إتمام ومشروع تخرج',
                   ]
                 : [
                     'Live hands-on practice every session',
                     'Dedicated guidance from an instructor',
-                    'Real projects added to student portfolio',
+                    'Real projects added to the portfolio',
                     'Completion certificate & final showcase',
                   ]
               ).map((point, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center gap-2.5 rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 border border-PowderBlueBorder dark:border-dark_border px-3.5 py-2.5 text-xs sm:text-sm text-MidnightNavyText dark:text-white"
+                  className={`${BOX} flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold text-secondary dark:text-white`}
                 >
-                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
                   <span>{point}</span>
                 </div>
               ))}
@@ -218,33 +217,30 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
       case 'curriculum':
         return (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {curriculumMetrics.map((item, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl bg-IcyBreeze/60 dark:bg-dark_input/60 border border-PowderBlueBorder dark:border-dark_border p-4 text-center"
+                  className="rounded-xl border-2 border-secondary p-4 text-center dark:border-white/80"
+                  style={{ backgroundColor: PALETTE[idx % PALETTE.length], color: INK }}
                 >
-                  <div className="text-2xl font-bold text-primary tabular-nums">
-                    {item.count}
-                  </div>
-                  <div className="mt-1 text-xs font-medium text-SlateBlueText dark:text-darktext">
-                    {item.title}
-                  </div>
+                  <div className="text-3xl font-black tabular-nums">{item.count}</div>
+                  <div className="mt-1 text-xs font-extrabold">{item.title}</div>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-4 space-y-2">
-              <h4 className="text-sm font-bold text-MidnightNavyText dark:text-white">
-                {isAr ? 'محتوى التعلم' : 'What is Included'}
+            <div className={`${BOX} space-y-2 p-4`}>
+              <h4 className="text-base font-black text-secondary dark:text-white">
+                {isAr ? 'المحتوى' : 'What is included'}
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm text-SlateBlueText dark:text-darktext">
+              <div className="grid grid-cols-1 gap-2 text-sm font-semibold text-secondary/80 dark:text-darkmuted sm:grid-cols-2">
                 {(isAr
                   ? ['شرح تفاعلي مباشر', 'تمارين عملية وتحديات', 'مشاريع تطبيقية متدرجة', 'تقييمات متابعة دورية']
                   : ['Live interactive instruction', 'Practical exercises & challenges', 'Progressive real projects', 'Periodic progress assessments']
                 ).map((line, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                    <span className="h-2 w-2 shrink-0 rounded-sm border-2 border-secondary bg-[#FEAF00] dark:border-white/80" />
                     <span>{line}</span>
                   </div>
                 ))}
@@ -257,19 +253,16 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
         return (
           <div className="space-y-3">
             {skillsList.map((item, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-3.5 bg-IcyBreeze/30 dark:bg-dark_input/30"
-              >
-                <div className="flex items-center justify-between text-xs sm:text-sm mb-2">
-                  <span className="font-semibold text-MidnightNavyText dark:text-white">
-                    {item.skill}
+              <div key={idx} className={`${BOX} p-3.5`}>
+                <div className="mb-2 flex items-center justify-between text-sm">
+                  <span className="font-extrabold text-secondary dark:text-white">{item.skill}</span>
+                  <span className="font-black tabular-nums text-secondary dark:text-white">
+                    {item.progress}%
                   </span>
-                  <span className="font-bold text-primary tabular-nums">{item.progress}%</span>
                 </div>
-                <div className="w-full h-1.5 rounded-full bg-IcyBreeze dark:bg-dark_input overflow-hidden">
+                <div className="h-3 w-full overflow-hidden rounded-full border-2 border-secondary bg-[#FFF4E3] dark:border-white/80 dark:bg-darkmode">
                   <div
-                    className="h-full rounded-full bg-primary transition-all duration-700"
+                    className="h-full bg-primary transition-all duration-700"
                     style={{ width: `${item.progress}%` }}
                   />
                 </div>
@@ -280,24 +273,22 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
 
       case 'timeline':
         return (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {timelineWeeks.map((week) => (
-              <div
-                key={week.week}
-                className="rounded-xl border border-PowderBlueBorder dark:border-dark_border p-4 bg-IcyBreeze/30 dark:bg-dark_input/30 space-y-2.5"
-              >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {timelineWeeks.map((week, i) => (
+              <div key={week.week} className={`${BOX} space-y-2.5 p-4`}>
                 <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-lg bg-primary/15 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-secondary text-sm font-black dark:border-white/80"
+                    style={{ backgroundColor: PALETTE[i % PALETTE.length], color: INK }}
+                  >
                     {week.week}
                   </span>
-                  <h4 className="font-bold text-sm text-MidnightNavyText dark:text-white">
-                    {week.title}
-                  </h4>
+                  <h4 className="text-sm font-black text-secondary dark:text-white">{week.title}</h4>
                 </div>
-                <ul className="space-y-1.5 text-xs text-SlateBlueText dark:text-darktext">
-                  {week.topics.map((topic, i) => (
-                    <li key={i} className="flex items-center gap-2">
-                      <span className="w-1 h-1 rounded-full bg-SlateBlueText/60 shrink-0" />
+                <ul className="space-y-1.5 text-xs font-semibold text-secondary/80 dark:text-darkmuted">
+                  {week.topics.map((topic, k) => (
+                    <li key={k} className="flex items-center gap-2">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary dark:bg-white" />
                       <span>{topic}</span>
                     </li>
                   ))}
@@ -309,29 +300,35 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
     }
   };
 
+  const detailRows = [
+    { icon: Cpu, label: isAr ? 'المستوى' : 'Level', value: stage.difficulty_level || 'Beginner' },
+    { icon: Clock, label: isAr ? 'المدة' : 'Duration', value: stage.duration },
+    { icon: Code2, label: isAr ? 'نوع البرمجة' : 'Track', value: getLanguageType() },
+    { icon: BookOpen, label: t('curriculum.lessons') || (isAr ? 'الدروس' : 'Lessons'), value: stage.lessons_count },
+    { icon: Layers, label: t('curriculum.projects') || (isAr ? 'المشاريع' : 'Projects'), value: stage.projects_count },
+  ];
+
   return (
     <div
       ref={modalRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/75 p-3 sm:p-5"
       onClick={handleClose}
     >
       <div
         ref={contentRef}
-        className="relative w-full max-w-5xl rounded-2xl bg-white dark:bg-darkmode border border-PowderBlueBorder dark:border-dark_border shadow-2xl max-h-[92vh] overflow-hidden flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        className={`relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden bg-[#FFF4E3] dark:bg-darkmode ${STICKER}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Clean Minimalist Header */}
-        <div className="flex items-center justify-between gap-4 px-5 sm:px-7 py-4 border-b border-PowderBlueBorder dark:border-dark_border bg-white dark:bg-darkmode">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b-2 border-secondary bg-[#FEAF00] px-5 py-4 text-secondary dark:border-white/80 sm:px-7">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-primary/10 text-primary">
-                {stage.platform}
-              </span>
-              <span className="text-[11px] text-SlateBlueText dark:text-darktext">
-                {getLanguageType()}
-              </span>
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              <span className={`${TAG_BASE} bg-white`}>{stage.platform}</span>
+              <span className="text-xs font-extrabold">{getLanguageType()}</span>
             </div>
-            <h3 className="text-lg sm:text-xl font-bold text-MidnightNavyText dark:text-white truncate">
+            <h3 className="truncate text-xl font-black sm:text-2xl">
               {isAr ? stage.title_ar : stage.title_en}
             </h3>
           </div>
@@ -339,50 +336,41 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Close"
-            className="w-9 h-9 rounded-xl border border-PowderBlueBorder dark:border-dark_border flex items-center justify-center text-SlateBlueText hover:text-MidnightNavyText dark:hover:text-white hover:bg-IcyBreeze dark:hover:bg-dark_input transition shrink-0"
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-secondary bg-white text-secondary transition hover:bg-secondary hover:text-white"
           >
-            <X className="w-4 h-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
+        {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-7">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Main Column */}
-            <div className="lg:col-span-8 space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-8">
               {stage.media_url && (
-                <div className="rounded-xl overflow-hidden border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input">
+                <div className="overflow-hidden rounded-xl border-2 border-secondary bg-white dark:border-white/80 dark:bg-darklight">
                   {stage.media_url.includes('youtube') || stage.media_url.includes('vimeo') ? (
                     <div className="aspect-video">
-                      <iframe
-                        src={stage.media_url}
-                        className="w-full h-full"
-                        allowFullScreen
-                        loading="lazy"
-                      />
+                      <iframe src={stage.media_url} className="h-full w-full" allowFullScreen loading="lazy" />
                     </div>
                   ) : (
                     <div className="relative h-52 sm:h-64">
                       <img
                         src={stage.media_url}
                         alt={isAr ? stage.title_ar : stage.title_en}
-                        className={`w-full h-full object-cover transition-opacity duration-300 ${
+                        className={`h-full w-full object-cover transition-opacity duration-300 ${
                           imageLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
                         onLoad={() => setImageLoaded(true)}
                       />
-                      {!imageLoaded && (
-                        <div className="absolute inset-0 bg-IcyBreeze dark:bg-dark_input animate-pulse" />
-                      )}
+                      {!imageLoaded && <div className="absolute inset-0 animate-pulse bg-slate-200 dark:bg-dark_input" />}
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Clean Underline Tabs */}
               <div>
-                <div className="flex items-center gap-1 overflow-x-auto border-b border-PowderBlueBorder dark:border-dark_border">
+                <div className="flex flex-wrap items-center gap-2" role="tablist">
                   {tabs.map((tab) => {
                     const Icon = tab.icon;
                     const active = activeTab === tab.key;
@@ -390,14 +378,16 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                       <button
                         key={tab.key}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
                         onClick={() => setActiveTab(tab.key)}
-                        className={`inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
+                        className={`${TAG_BASE} inline-flex items-center gap-2 whitespace-nowrap py-1.5 text-sm transition ${
                           active
-                            ? 'border-primary text-primary'
-                            : 'border-transparent text-SlateBlueText dark:text-darktext hover:text-MidnightNavyText dark:hover:text-white'
+                            ? 'bg-secondary text-white dark:bg-white dark:text-secondary'
+                            : 'bg-white text-secondary hover:bg-[#FEAF00] dark:bg-darklight dark:text-white dark:hover:bg-darkmode'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
+                        <Icon className="h-4 w-4" />
                         <span>{tab.label}</span>
                       </button>
                     );
@@ -408,75 +398,38 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
               </div>
             </div>
 
-            {/* Clean Summary Sidebar */}
-            <aside className="lg:col-span-4 space-y-4">
-              <div className="rounded-2xl border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze/40 dark:bg-darklight p-5 space-y-4">
-                <h4 className="text-sm font-bold text-MidnightNavyText dark:text-white">
-                  {t('curriculum.stageOverview') || (isAr ? 'تفاصيل المرحلة' : 'Stage Details')}
+            {/* Sidebar */}
+            <aside className="lg:col-span-4">
+              <div className={`space-y-4 bg-white p-5 dark:bg-darklight ${STICKER}`}>
+                <h4 className="text-base font-black text-secondary dark:text-white">
+                  {t('curriculum.stageOverview') || (isAr ? 'تفاصيل المرحلة' : 'Stage details')}
                 </h4>
 
-                <dl className="divide-y divide-PowderBlueBorder dark:divide-dark_border text-xs sm:text-sm">
-                  <div className="py-2.5 flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-2 text-SlateBlueText dark:text-darktext">
-                      <Cpu className="w-4 h-4 text-primary" />
-                      <span>{isAr ? 'المستوى' : 'Level'}</span>
-                    </dt>
-                    <dd className="font-semibold text-MidnightNavyText dark:text-white">
-                      {stage.difficulty_level || 'Beginner'}
-                    </dd>
-                  </div>
-
-                  <div className="py-2.5 flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-2 text-SlateBlueText dark:text-darktext">
-                      <Clock className="w-4 h-4 text-primary" />
-                      <span>{isAr ? 'المدة' : 'Duration'}</span>
-                    </dt>
-                    <dd className="font-semibold text-MidnightNavyText dark:text-white">
-                      {stage.duration}
-                    </dd>
-                  </div>
-
-                  <div className="py-2.5 flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-2 text-SlateBlueText dark:text-darktext">
-                      <Code2 className="w-4 h-4 text-primary" />
-                      <span>{isAr ? 'نوع البرمجة' : 'Track'}</span>
-                    </dt>
-                    <dd className="font-semibold text-MidnightNavyText dark:text-white">
-                      {getLanguageType()}
-                    </dd>
-                  </div>
-
-                  <div className="py-2.5 flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-2 text-SlateBlueText dark:text-darktext">
-                      <BookOpen className="w-4 h-4 text-primary" />
-                      <span>{t('curriculum.lessons') || (isAr ? 'الدروس' : 'Lessons')}</span>
-                    </dt>
-                    <dd className="font-bold text-MidnightNavyText dark:text-white tabular-nums">
-                      {stage.lessons_count}
-                    </dd>
-                  </div>
-
-                  <div className="py-2.5 flex items-center justify-between gap-2">
-                    <dt className="flex items-center gap-2 text-SlateBlueText dark:text-darktext">
-                      <Layers className="w-4 h-4 text-primary" />
-                      <span>{t('curriculum.projects') || (isAr ? 'المشاريع' : 'Projects')}</span>
-                    </dt>
-                    <dd className="font-bold text-MidnightNavyText dark:text-white tabular-nums">
-                      {stage.projects_count}
-                    </dd>
-                  </div>
+                <dl className="divide-y-2 divide-dashed divide-slate-300 text-sm dark:divide-dark_border">
+                  {detailRows.map((row) => {
+                    const Icon = row.icon;
+                    return (
+                      <div key={row.label} className="flex items-center justify-between gap-2 py-2.5">
+                        <dt className="flex items-center gap-2 font-semibold text-secondary/80 dark:text-darkmuted">
+                          <Icon className="h-4 w-4 text-primary" />
+                          <span>{row.label}</span>
+                        </dt>
+                        <dd className="font-black tabular-nums text-secondary dark:text-white">{row.value}</dd>
+                      </div>
+                    );
+                  })}
                 </dl>
 
-                <div className="pt-2 space-y-2">
+                <div className="space-y-2 pt-1">
                   <button
                     type="button"
                     onClick={() => onEnroll(stage)}
-                    className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white py-3 px-4 font-semibold text-sm transition flex items-center justify-center gap-2 shadow-sm"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-secondary bg-primary px-4 py-3 text-base font-black text-[#00303A] shadow-sticker-sm transition hover:-translate-y-0.5 dark:border-white/80"
                   >
-                    <span>{t('curriculum.enrollNow') || (isAr ? 'اشترك الآن' : 'Enroll Now')}</span>
-                    <ArrowUpRight className="w-4 h-4" />
+                    <span>{t('curriculum.enrollNow') || (isAr ? 'اشترك الآن' : 'Enroll now')}</span>
+                    <ArrowUpRight className="h-4 w-4" />
                   </button>
-                  <p className="text-center text-[11px] text-SlateBlueText dark:text-darktext">
+                  <p className="text-center text-xs font-bold text-secondary/80 dark:text-darkmuted">
                     {t('curriculum.freeTrial') || (isAr ? 'متاح حصة تجريبية مجانية' : 'Free trial session available')}
                   </p>
                 </div>

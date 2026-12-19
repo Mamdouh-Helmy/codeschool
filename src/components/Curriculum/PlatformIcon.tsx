@@ -4,21 +4,22 @@ import { Play, Code, Blocks, Rocket } from 'lucide-react';
 
 interface PlatformIconProps {
     platform: string;
+    className?: string;
 }
 
-const PlatformIcon = memo(({ platform }: PlatformIconProps) => {
-    const platformIcons: Record<string, React.JSX.Element> = {
-        'Code.org': <Code className="w-5 h-5" />,
-        'Scratch': <Blocks className="w-5 h-5" />,
-        'Replit': <Play className="w-5 h-5" />,
-        'Python': <Code className="w-5 h-5" />,
-        'JavaScript': <Code className="w-5 h-5" />,
-        'HTML/CSS': <Code className="w-5 h-5" />,
-        'Unity': <Rocket className="w-5 h-5" />,
-        'default': <Code className="w-5 h-5" />,
+const PlatformIcon = memo(({ platform, className = 'w-5 h-5' }: PlatformIconProps) => {
+    const icons: Record<string, React.ComponentType<{ className?: string }>> = {
+        'Code.org': Code,
+        'Scratch': Blocks,
+        'Replit': Play,
+        'Python': Code,
+        'JavaScript': Code,
+        'HTML/CSS': Code,
+        'Unity': Rocket,
     };
 
-    return platformIcons[platform] ?? platformIcons["default"];
+    const Icon = icons[platform] ?? Code;
+    return <Icon className={className} />;
 });
 
 PlatformIcon.displayName = 'PlatformIcon';

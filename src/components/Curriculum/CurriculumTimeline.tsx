@@ -3,17 +3,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   FolderOpen,
-  Users,
-  BookOpen,
   Clock,
-  Code2,
+  BookOpen,
+  Layers,
   ArrowLeft,
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
   Check,
-  SlidersHorizontal,
+  Code2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -59,7 +55,43 @@ interface InitialData {
 
 const GENERAL_FOLDER_ID = "__general__";
 
+// ─── Design tokens (sticker style) ────────────────────────────────────────────
+
+// Fills used when a track has no color, and for age cards / stage numbers.
+const PALETTE = ["#FFB9A0", "#FEAF00", "#FF6700", "#8FD1C9"];
+
+const STICKER =
+  "border-2 border-secondary rounded-2xl shadow-sticker dark:border-white/80 dark:shadow-sticker-dark";
+
+const TAG_BASE =
+  "inline-block rounded-full border-2 border-secondary px-3 text-[13px] font-extrabold dark:border-white/80";
+const TAG = `${TAG_BASE} bg-white text-secondary dark:bg-darkmode dark:text-white`;
+
+const pill = (active: boolean) =>
+  `${TAG_BASE} cursor-pointer py-0.5 transition ${
+    active
+      ? "bg-secondary text-white dark:bg-white dark:text-secondary"
+      : "bg-white text-secondary hover:bg-[#FEAF00] dark:bg-darkmode dark:text-white dark:hover:bg-darklight"
+  }`;
+
 // ─── Pure Helpers ─────────────────────────────────────────────────────────────
+
+/** Picks dark ink or white text depending on the fill color brightness. */
+function inkOn(hex: string): string {
+  try {
+    let h = hex.replace("#", "");
+    if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+    const n = parseInt(h, 16);
+    if (Number.isNaN(n) || h.length !== 6) return "#00303A";
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.55 ? "#00303A" : "#FFFFFF";
+  } catch {
+    return "#00303A";
+  }
+}
 
 function extractId(ref: { _id?: string } | string | null | undefined): string | null {
   if (!ref) return null;
@@ -107,7 +139,7 @@ function isBlockTrack(lt: LanguageType | string | undefined): boolean {
   );
 }
 
-// ─── Stepper Bar ──────────────────────────────────────────────────────────────
+// ─── Stepper ──────────────────────────────────────────────────────────────────
 
 function PathStepper({
   step,
@@ -127,33 +159,29 @@ function PathStepper({
   locale: string;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
-  const Sep = isAr ? ChevronLeft : ChevronRight;
 
-  const steps = [
+  const items = [
     {
-      num: "01",
-      label: tr("المسار", "Track"),
-      value: selectedFolder ? selectedFolder.name : tr("اختر المسار", "Select Track"),
+      num: 1,
+      text: `${tr("المسار", "Track")}${selectedFolder ? `: ${selectedFolder.name}` : ""}`,
       active: step === 1,
       done: step > 1,
       clickable: step > 1,
       onClick: onGoFolder,
     },
     {
-      num: "02",
-      label: tr("الفئة العمرية", "Age Group"),
-      value: selectedAge
-        ? getAgeDisplay(selectedAge.age_range, locale)
-        : tr("اختر السن", "Choose Age"),
+      num: 2,
+      text: `${tr("الفئة العمرية", "Age group")}${
+        selectedAge ? `: ${getAgeDisplay(selectedAge.age_range, locale)}` : ""
+      }`,
       active: step === 2,
       done: step > 2,
-      clickable: step > 2 && !!selectedFolder,
+      clickable: step > 2,
       onClick: onGoAge,
     },
     {
-      num: "03",
-      label: tr("الخطة الدراسية", "Syllabus"),
-      value: step === 3 ? tr("المراحل والمحتوى", "Stages & Projects") : tr("عرض المنهج", "View Stages"),
+      num: 3,
+      text: tr("المنهج", "Curriculum"),
       active: step === 3,
       done: false,
       clickable: false,
@@ -162,60 +190,32 @@ function PathStepper({
   ];
 
   return (
-    <nav
-      aria-label="Curriculum steps"
-      className="mb-10 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-dark_border dark:bg-darklight"
-    >
-      <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
-        {steps.map((s, idx) => {
-          const Tag = s.clickable ? "button" : "div";
-          return (
-            <Tag
-              key={s.num}
-              type={s.clickable ? "button" : undefined}
-              onClick={s.clickable ? s.onClick : undefined}
-              className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-start transition-all ${
-                s.active
-                  ? "bg-secondary text-white shadow-sm dark:bg-primary"
-                  : s.done
-                    ? "bg-slate-50 text-MidnightNavyText hover:bg-IcyBreeze dark:bg-darkmode dark:text-white dark:hover:bg-dark_input"
-                    : "text-slate-400 dark:text-darksubtle"
-              } ${s.clickable ? "cursor-pointer" : ""}`}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold tabular-nums ${
-                    s.active
-                      ? "bg-white/15 text-white"
-                      : s.done
-                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                        : "bg-slate-100 text-slate-400 dark:bg-darkmode"
-                  }`}
-                >
-                  {s.done ? <Check className="h-3.5 w-3.5" /> : s.num}
-                </span>
-                <div className="min-w-0">
-                  <span
-                    className={`block text-[10px] font-bold uppercase tracking-wider ${
-                      s.active ? "text-white/75" : "text-slate-400 dark:text-darksubtle"
-                    }`}
-                  >
-                    {s.label}
-                  </span>
-                  <span className="block truncate text-sm font-bold">{s.value}</span>
-                </div>
-              </div>
-              {idx < steps.length - 1 && (
-                <Sep
-                  className={`hidden h-4 w-4 shrink-0 md:block ${
-                    s.active ? "text-white/60" : "text-slate-300 dark:text-dark_border"
-                  }`}
-                />
-              )}
-            </Tag>
-          );
-        })}
-      </div>
+    <nav aria-label="Curriculum steps" className="mb-9 flex flex-wrap gap-3">
+      {items.map((s) => {
+        const Tag = s.clickable ? "button" : "div";
+        const tone = s.active
+          ? "border-secondary bg-[#FEAF00] font-extrabold text-secondary shadow-sticker-sm dark:border-white/80"
+          : s.done
+            ? "border-secondary bg-secondary text-white dark:border-white/80 dark:bg-darklight"
+            : "border-dashed border-slate-400 text-slate-500 dark:border-dark_border dark:text-darkmuted";
+
+        return (
+          <Tag
+            key={s.num}
+            type={s.clickable ? "button" : undefined}
+            onClick={s.clickable ? s.onClick : undefined}
+            aria-current={s.active ? "step" : undefined}
+            className={`flex items-center gap-2.5 rounded-full border-2 py-2 pe-5 ps-2.5 text-[15px] font-semibold transition ${tone} ${
+              s.clickable ? "cursor-pointer hover:-translate-y-0.5" : ""
+            }`}
+          >
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border-2 border-current text-sm font-extrabold">
+              {s.done ? <Check className="h-4 w-4" /> : s.num}
+            </span>
+            <span className="max-w-[220px] truncate">{s.text}</span>
+          </Tag>
+        );
+      })}
     </nav>
   );
 }
@@ -266,7 +266,6 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     };
   }, [initialData]);
 
-  // Assemble folders cleanly from DB categories (+ general fallback only if orphaned stages exist)
   const folders = useMemo(() => {
     const validIds = new Set(categories.map((c) => String(c._id)));
     const uncategorized = stages.filter((st) => {
@@ -280,7 +279,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
         _id: GENERAL_FOLDER_ID,
         name: tr("مسارات متنوعة", "General Tracks"),
         slug: "general",
-        color: "#004d59",
+        color: "#8FD1C9",
         order: 999,
       });
     }
@@ -301,7 +300,6 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     [stages, categories],
   );
 
-  // Stages matching both selectedFolder & selectedAge
   const folderStages = useMemo(
     () => (selectedFolder ? getFolderStages(selectedFolder._id) : []),
     [selectedFolder, getFolderStages],
@@ -311,12 +309,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     return ageCategories.map((age) => {
       const matching = folderStages.filter((st) => stageMatchesAge(st, age));
       const platforms = Array.from(new Set(matching.map((m) => m.platform).filter(Boolean)));
-      return {
-        age,
-        stages: matching,
-        count: matching.length,
-        platforms,
-      };
+      return { age, stages: matching, count: matching.length, platforms };
     });
   }, [ageCategories, folderStages]);
 
@@ -337,11 +330,16 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
       stagesCount: base.length,
       lessonsTotal: base.reduce((sum, s) => sum + (s.lessons_count || 0), 0),
       projectsTotal: base.reduce((sum, s) => sum + (s.projects_count || 0), 0),
-      platforms: Array.from(new Set(base.map((s) => s.platform).filter(Boolean))),
     };
   }, [selectedFolder, selectedAge, folderStages]);
 
   const currentStep: 1 | 2 | 3 = !selectedFolder ? 1 : !selectedAge ? 2 : 3;
+
+  const resetToFolders = () => {
+    setSelectedFolder(null);
+    setSelectedAge(null);
+    setLanguageFilter("all");
+  };
 
   const handleSelectFolder = (folder: CurriculumCategory) => {
     setSelectedFolder(folder);
@@ -395,12 +393,12 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
 
   if (loading) {
     return (
-      <section className="py-14 bg-[#F9F9FB] dark:bg-darkmode">
-        <div className="container mx-auto px-4 max-w-6xl space-y-6 animate-pulse">
-          <div className="h-16 rounded-2xl bg-slate-200 dark:bg-darklight" />
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <section className="bg-[#FFF4E3] py-14 dark:bg-darkmode">
+        <div className="container mx-auto max-w-6xl animate-pulse space-y-6 px-4">
+          <div className="h-10 w-2/3 rounded-full bg-slate-200 dark:bg-darklight" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-72 rounded-2xl bg-slate-200 dark:bg-darklight" />
+              <div key={i} className="h-60 rounded-2xl bg-slate-200 dark:bg-darklight" />
             ))}
           </div>
         </div>
@@ -408,21 +406,19 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
     );
   }
 
+  const bigLayout = folders.length > 2;
+
   return (
     <section
       dir={isAr ? "rtl" : "ltr"}
-      className="min-h-[75vh] bg-[#F8FAFC] py-12 dark:bg-darkmode sm:py-16"
+      className="min-h-[75vh] bg-[#FFF4E3] py-12 dark:bg-darkmode sm:py-16"
     >
       <div className="container mx-auto max-w-6xl px-4">
         <PathStepper
           step={currentStep}
           selectedFolder={selectedFolder}
           selectedAge={selectedAge}
-          onGoFolder={() => {
-            setSelectedFolder(null);
-            setSelectedAge(null);
-            setLanguageFilter("all");
-          }}
+          onGoFolder={resetToFolders}
           onGoAge={() => {
             setSelectedAge(null);
             setLanguageFilter("all");
@@ -431,127 +427,95 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
           locale={locale}
         />
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STEP 1: CHOOSE FOLDER / TRACK                                       */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
+        {/* ═══════════════ STEP 1: TRACKS ═══════════════ */}
         {currentStep === 1 && (
-          <div className="space-y-8">
-            <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                  {tr("الخطوة الأولى", "STEP 01")}
-                </p>
-                <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-MidnightNavyText dark:text-white sm:text-3xl">
-                  {tr("اختر مسار التعلم المناسب", "Choose a Learning Track")}
-                </h2>
-                <p className="mt-1.5 max-w-xl text-sm text-slate-600 dark:text-darkmuted">
-                  {tr(
-                    "ابدأ باختيار التخصص أو المجلد التعليمي، ثم حدد الفئة العمرية لعرض المراحل الدراسية.",
-                    "Start by picking a track folder, then choose the student's age group to explore the syllabus.",
-                  )}
-                </p>
-              </div>
-              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-MidnightNavyText dark:border-dark_border dark:bg-darklight dark:text-white">
-                <FolderOpen className="h-3.5 w-3.5 text-primary" />
-                {folders.length} {tr("مسارات متاحة", "available tracks")}
-              </span>
-            </header>
+          <div>
+            <h2 className="text-3xl font-black leading-tight text-secondary dark:text-white md:text-5xl">
+              {tr("اختار المسار اللي هتبدأ بيه", "Pick the track to start with")}
+            </h2>
+            <p className="mt-2 max-w-xl text-base leading-relaxed text-secondary/80 dark:text-darkmuted">
+              {tr(
+                "كل مسار فيه مراحل مرتبة من الأسهل للأصعب. اختار واحد وكمّل.",
+                "Every track runs from easiest to hardest. Pick one and keep going.",
+              )}
+            </p>
 
             {folders.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center dark:border-dark_border dark:bg-darklight">
-                <FolderOpen className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-sm font-semibold text-slate-500 dark:text-darkmuted">
-                  {tr("لا توجد مسارات تعليمية مضافة حالياً", "No curriculum tracks available yet")}
+              <div className={`mt-8 bg-white p-12 text-center dark:bg-darklight ${STICKER}`}>
+                <FolderOpen className="mx-auto mb-3 h-10 w-10 text-secondary dark:text-white" />
+                <p className="text-base font-extrabold text-secondary dark:text-white">
+                  {tr("لسه مفيش مسارات مضافة", "No tracks yet")}
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {folders.map((folder) => {
+              <div
+                className={`mt-8 grid grid-cols-1 gap-6 ${
+                  bigLayout ? "md:grid-cols-3 md:auto-rows-[minmax(230px,auto)]" : "md:grid-cols-2"
+                }`}
+              >
+                {folders.map((folder, idx) => {
                   const fStages = getFolderStages(folder._id);
-                  const folderColor = folder.color || "#ff6700";
+                  const fill = folder.color || PALETTE[idx % PALETTE.length];
+                  const ink = inkOn(fill);
                   const totalLessons = fStages.reduce((s, st) => s + (st.lessons_count || 0), 0);
                   const matchingAges = ageCategories.filter((a) =>
                     fStages.some((st) => stageMatchesAge(st, a)),
                   );
+                  const isHero = bigLayout && idx === 0;
+                  const isWide =
+                    bigLayout && idx === folders.length - 1 && idx > 0 && (folders.length - 1) % 2 === 1;
 
                   return (
                     <button
                       key={folder._id}
                       type="button"
                       onClick={() => handleSelectFolder(folder)}
-                      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-xl dark:border-dark_border dark:bg-darklight dark:hover:border-slate-600"
+                      style={{ backgroundColor: fill, color: ink }}
+                      className={`group relative flex flex-col p-6 text-start transition-transform hover:-translate-y-1 ${STICKER} ${
+                        isHero ? "md:row-span-2" : ""
+                      } ${isWide ? "md:col-span-2" : ""}`}
                     >
-                      {/* Top Color Accent Hairline */}
-                      <div className="h-1.5 w-full" style={{ backgroundColor: folderColor }} />
+                      <span className="self-start rounded-lg bg-secondary px-3 py-0.5 text-sm font-extrabold text-white">
+                        {tr("مسار", "Track")} {String(idx + 1).padStart(2, "0")}
+                      </span>
 
-                      {/* Cover Media */}
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-darkmode">
-                        {folder.cover_image ? (
-                          <img
-                            src={folder.cover_image}
-                            alt={folder.name}
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div
-                            className="flex h-full w-full flex-col items-center justify-center p-6"
-                            style={{ backgroundColor: `${folderColor}14` }}
-                          >
-                            <div
-                              className="flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-sm"
-                              style={{ backgroundColor: folderColor }}
-                            >
-                              <FolderOpen className="h-7 w-7" />
-                            </div>
-                          </div>
-                        )}
+                      {folder.cover_image && (
+                        <img
+                          src={folder.cover_image}
+                          alt=""
+                          className="absolute end-5 top-5 h-14 w-14 rounded-xl border-2 border-secondary object-cover"
+                        />
+                      )}
 
-                        <span className="absolute end-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-extrabold text-MidnightNavyText shadow-sm backdrop-blur-sm dark:bg-darkmode/90 dark:text-white">
-                          {fStages.length} {tr("مراحل", "stages")}
-                        </span>
-                      </div>
+                      <h3
+                        className={`mt-3.5 font-black leading-tight ${
+                          isHero ? "text-3xl md:text-5xl" : "text-2xl"
+                        }`}
+                      >
+                        {folder.name}
+                      </h3>
 
-                      {/* Card Body */}
-                      <div className="flex flex-1 flex-col p-5">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: folderColor }}
-                          />
-                          <h3 className="truncate text-lg font-extrabold text-MidnightNavyText transition-colors group-hover:text-primary dark:text-white">
-                            {folder.name}
-                          </h3>
-                        </div>
-
-                        {/* Age tags available inside this folder */}
+                      <div className="mt-auto pt-6">
                         {matchingAges.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-1.5">
+                          <div className="mb-3 flex flex-wrap gap-1.5">
                             {matchingAges.slice(0, 4).map((age) => (
-                              <span
-                                key={age._id}
-                                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:border-dark_border dark:bg-darkmode dark:text-darkmuted"
-                              >
+                              <span key={age._id} className={TAG}>
                                 {getAgeDisplay(age.age_range, locale)}
                               </span>
                             ))}
                             {matchingAges.length > 4 && (
-                              <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-darkmode">
-                                +{matchingAges.length - 4}
-                              </span>
+                              <span className={TAG}>+{matchingAges.length - 4}</span>
                             )}
                           </div>
                         )}
-
-                        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 text-xs dark:border-dark_border mt-5">
-                          <span className="font-semibold text-slate-500 dark:text-darkmuted">
-                            {totalLessons} {tr("درس تطبيقي", "lessons")}
+                        <div className="flex items-center justify-between border-t-2 border-current pt-2.5 text-sm font-extrabold">
+                          <span>
+                            {fStages.length} {tr("مراحل", "stages")} · {totalLessons}{" "}
+                            {tr("درس", "lessons")}
                           </span>
-                          <span
-                            className="inline-flex items-center gap-1.5 font-extrabold transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
-                            style={{ color: folderColor }}
-                          >
-                            {tr("اختر السن", "Select Age")}
-                            <ForwardArrow className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
+                            {tr("اختر السن", "Pick age")}
+                            <ForwardArrow className="h-4 w-4" />
                           </span>
                         </div>
                       </div>
@@ -563,70 +527,35 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STEP 2: CHOOSE AGE GROUP INSIDE SELECTED FOLDER                     */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
+        {/* ═══════════════ STEP 2: AGE ═══════════════ */}
         {currentStep === 2 && selectedFolder && (
-          <div className="space-y-8">
-            {/* Selected Folder Context Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark_border dark:bg-darklight">
-              <div className="flex items-center gap-3.5">
-                {selectedFolder.cover_image ? (
-                  <img
-                    src={selectedFolder.cover_image}
-                    alt={selectedFolder.name}
-                    className="h-12 w-16 rounded-xl object-cover border border-slate-200 dark:border-dark_border"
-                  />
-                ) : (
-                  <div
-                    className="flex h-12 w-12 items-center justify-center rounded-xl text-white"
-                    style={{ backgroundColor: selectedFolder.color || "#ff6700" }}
-                  >
-                    <FolderOpen className="h-5 w-5" />
-                  </div>
-                )}
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    {tr("المسار المختار", "Selected Track")}
-                  </span>
-                  <h3 className="text-base font-extrabold text-MidnightNavyText dark:text-white">
-                    {selectedFolder.name}
-                  </h3>
-                </div>
+          <div>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-3xl font-black leading-tight text-secondary dark:text-white md:text-5xl">
+                  {tr("عمر الطالب كام؟", "How old is the student?")}
+                </h2>
+                <p className="mt-2 max-w-xl text-base leading-relaxed text-secondary/80 dark:text-darkmuted">
+                  {tr(
+                    `هنعرضلك المراحل المناسبة لسنه جوه مسار "${selectedFolder.name}".`,
+                    `We'll show the stages that fit their age inside "${selectedFolder.name}".`,
+                  )}
+                </p>
               </div>
-
               <button
                 type="button"
-                onClick={() => {
-                  setSelectedFolder(null);
-                  setSelectedAge(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-MidnightNavyText transition hover:border-primary hover:text-primary dark:border-dark_border dark:bg-darkmode dark:text-white"
+                onClick={resetToFolders}
+                className={`${TAG_BASE} inline-flex items-center gap-1.5 bg-white py-1.5 text-sm text-secondary transition hover:bg-[#FEAF00] dark:bg-darkmode dark:text-white`}
               >
-                <BackArrow className="h-3.5 w-3.5" />
-                {tr("تغيير المسار", "Change Track")}
+                <BackArrow className="h-4 w-4" />
+                {tr("غيّر المسار", "Change track")}
               </button>
             </div>
 
-            <header>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                {tr("الخطوة الثانية", "STEP 02")}
-              </p>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-MidnightNavyText dark:text-white sm:text-3xl">
-                {tr("اختر الفئة العمرية المناسبة للطالب", "Select the Student's Age Group")}
-              </h2>
-              <p className="mt-1.5 max-w-xl text-sm text-slate-600 dark:text-darkmuted">
-                {tr(
-                  `اختر عمر الطالب لاستعراض المراحل والأدوات المخصصة له داخل مسار "${selectedFolder.name}".`,
-                  `Pick an age bracket to view tailored stages and tools inside "${selectedFolder.name}".`,
-                )}
-              </p>
-            </header>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {ageOptionsForFolder.map(({ age, count, platforms }) => {
+            <div className="mt-9 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {ageOptionsForFolder.map(({ age, count, platforms }, i) => {
                 const disabled = count === 0;
-                const folderColor = selectedFolder.color || "#ff6700";
+                const fill = PALETTE[i % PALETTE.length];
 
                 return (
                   <button
@@ -634,68 +563,56 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
                     type="button"
                     disabled={disabled}
                     onClick={() => !disabled && handleSelectAge(age)}
-                    className={`group flex flex-col justify-between rounded-2xl border p-5 text-start transition-all duration-200 ${
+                    className={`flex min-h-[360px] flex-col overflow-hidden text-start transition-transform ${STICKER} ${
                       disabled
-                        ? "cursor-not-allowed border-slate-200/70 bg-slate-50/60 opacity-55 dark:border-dark_border dark:bg-darklight/40"
-                        : "border-slate-200 bg-white shadow-sm hover:-translate-y-0.5 hover:border-primary hover:shadow-lg dark:border-dark_border dark:bg-darklight dark:hover:border-primary"
+                        ? "cursor-not-allowed !shadow-none bg-[repeating-linear-gradient(45deg,#fff,#fff_10px,#EFE6D6_10px,#EFE6D6_20px)] dark:bg-[repeating-linear-gradient(45deg,#161b22,#161b22_10px,#21262d_10px,#21262d_20px)]"
+                        : "bg-white hover:-translate-y-1 dark:bg-darklight"
                     }`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-extrabold"
-                          style={
-                            disabled
-                              ? undefined
-                              : {
-                                  backgroundColor: `${folderColor}15`,
-                                  color: folderColor,
-                                }
-                          }
-                        >
-                          <Users className="h-3.5 w-3.5" />
-                          {getAgeDisplay(age.age_range, locale)}
-                        </span>
-
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                            disabled
-                              ? "bg-slate-200/70 text-slate-500 dark:bg-darkmode"
-                              : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
-                          }`}
-                        >
-                          {disabled
-                            ? tr("غير متاح بهذا المسار", "Not in this track")
-                            : `${count} ${tr("مراحل", "stages")}`}
-                        </span>
+                    <div
+                      className="border-b-2 border-secondary px-6 pb-4 pt-6 dark:border-white/80"
+                      style={disabled ? undefined : { backgroundColor: fill, color: inkOn(fill) }}
+                    >
+                      <div
+                        className={`break-words text-5xl font-black leading-none ${
+                          disabled ? "text-secondary dark:text-white" : ""
+                        }`}
+                      >
+                        {getAgeDisplay(age.age_range, locale)}
                       </div>
-
-                      <h3 className="mt-4 text-lg font-extrabold text-MidnightNavyText group-hover:text-primary dark:text-white">
-                        {isAr ? age.name_ar : age.name_en}
-                      </h3>
-
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-darkmuted">
-                        {isAr ? age.description_ar : age.description_en}
-                      </p>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5 dark:border-dark_border">
-                      <div className="flex flex-wrap gap-1">
-                        {platforms.slice(0, 2).map((p) => (
-                          <span
-                            key={p}
-                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-darkmode dark:text-darkmuted"
-                          >
-                            {p}
+                    <div className="flex flex-1 flex-col px-6 py-5">
+                      <h3 className="text-xl font-black text-secondary dark:text-white">
+                        {isAr ? age.name_ar : age.name_en}
+                      </h3>
+                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-secondary/80 dark:text-darkmuted">
+                        {disabled
+                          ? tr("مش متاح في المسار ده دلوقتي.", "Not available in this track yet.")
+                          : isAr
+                            ? age.description_ar
+                            : age.description_en}
+                      </p>
+
+                      <div className="mt-auto pt-4">
+                        {platforms.length > 0 && (
+                          <div className="mb-2.5 flex flex-wrap gap-1.5">
+                            {platforms.slice(0, 2).map((p) => (
+                              <span key={p} className={TAG}>
+                                {p}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between text-sm font-extrabold text-secondary dark:text-white">
+                          <span>
+                            {disabled
+                              ? tr("غير متاح", "Unavailable")
+                              : `${count} ${tr("مراحل", "stages")}`}
                           </span>
-                        ))}
+                          {!disabled && <ForwardArrow className="h-4 w-4" />}
+                        </div>
                       </div>
-                      {!disabled && (
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-primary">
-                          {tr("عرض المنهج", "View Syllabus")}
-                          <ForwardArrow className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-                        </span>
-                      )}
                     </div>
                   </button>
                 );
@@ -704,232 +621,166 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData }) => {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
-        {/* STEP 3: CURRICULUM STAGES ROADMAP                                   */}
-        {/* ════════════════════════════════════════════════════════════════════ */}
+        {/* ═══════════════ STEP 3: CURRICULUM ═══════════════ */}
         {currentStep === 3 && selectedFolder && selectedAge && (
-          <div className="space-y-8">
-            {/* Editorial Summary & Inline Age Switcher Header */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-dark_border dark:bg-darklight sm:p-6">
-              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedFolder(null);
-                        setSelectedAge(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-MidnightNavyText transition hover:border-primary hover:text-primary dark:border-dark_border dark:bg-darkmode dark:text-white"
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: selectedFolder.color || "#ff6700" }}
-                      />
-                      {selectedFolder.name}
-                    </button>
-                    <span className="text-slate-300 dark:text-dark_border">/</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedAge(null)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20 transition"
-                    >
-                      <Users className="h-3.5 w-3.5" />
-                      {getAgeDisplay(selectedAge.age_range, locale)}
-                    </button>
-                  </div>
-
-                  <h2 className="text-2xl font-extrabold text-MidnightNavyText dark:text-white sm:text-3xl">
-                    {selectedFolder.name} — {isAr ? selectedAge.name_ar : selectedAge.name_en}
-                  </h2>
-                  <p className="max-w-2xl text-sm text-slate-600 dark:text-darkmuted">
-                    {isAr ? selectedAge.description_ar : selectedAge.description_en}
-                  </p>
-                </div>
-
-                {/* Track Metrics */}
-                <div className="grid grid-cols-3 gap-2.5 sm:shrink-0">
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5 text-center dark:border-dark_border dark:bg-darkmode">
-                    <span className="block text-xl font-black tabular-nums text-primary">
-                      {summaryStats.stagesCount}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-darkmuted">
-                      {tr("مراحل", "Stages")}
-                    </span>
-                  </div>
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5 text-center dark:border-dark_border dark:bg-darkmode">
-                    <span className="block text-xl font-black tabular-nums text-MidnightNavyText dark:text-white">
-                      {summaryStats.lessonsTotal}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-darkmuted">
-                      {tr("درس", "Lessons")}
-                    </span>
-                  </div>
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-2.5 text-center dark:border-dark_border dark:bg-darkmode">
-                    <span className="block text-xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
-                      {summaryStats.projectsTotal}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-darkmuted">
-                      {tr("مشروع", "Projects")}
-                    </span>
-                  </div>
-                </div>
+          <div>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h2 className="text-3xl font-black leading-tight text-secondary dark:text-white md:text-5xl">
+                  {isAr ? selectedAge.name_ar : selectedAge.name_en}
+                </h2>
+                <p className="mt-2 max-w-xl text-base leading-relaxed text-secondary/80 dark:text-darkmuted">
+                  {selectedFolder.name} · {getAgeDisplay(selectedAge.age_range, locale)}.{" "}
+                  {isAr ? selectedAge.description_ar : selectedAge.description_en}
+                </p>
               </div>
 
-              {/* Quick Switcher Row: Other Age Pills inside same Folder + Language Track Filter */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-dark_border">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="me-1 text-[11px] font-bold text-slate-400">
-                    {tr("تبديل السن:", "Switch Age:")}
+              <div className="flex flex-wrap gap-3 text-lg font-black text-secondary">
+                {[
+                  { v: summaryStats.stagesCount, l: tr("مراحل", "stages"), bg: "#FEAF00" },
+                  { v: summaryStats.lessonsTotal, l: tr("درس", "lessons"), bg: "#8FD1C9" },
+                  { v: summaryStats.projectsTotal, l: tr("مشاريع", "projects"), bg: "#FFB9A0" },
+                ].map((s) => (
+                  <span
+                    key={s.l}
+                    style={{ backgroundColor: s.bg }}
+                    className="rounded-2xl border-2 border-secondary px-4 py-2 shadow-sticker-sm dark:border-white/80"
+                  >
+                    {s.v} {s.l}
                   </span>
-                  {ageOptionsForFolder
-                    .filter((o) => o.count > 0)
-                    .map(({ age }) => {
-                      const active = String(age._id) === String(selectedAge._id);
-                      return (
-                        <button
-                          key={age._id}
-                          type="button"
-                          onClick={() => handleSelectAge(age)}
-                          className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                            active
-                              ? "bg-primary text-white shadow-sm"
-                              : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-darkmode dark:text-darkmuted dark:hover:bg-dark_input"
-                          }`}
-                        >
-                          {getAgeDisplay(age.age_range, locale)}
-                        </button>
-                      );
-                    })}
-                </div>
-
-                {/* Coding Track Type Filter */}
-                <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-dark_border dark:bg-darkmode">
-                  <SlidersHorizontal className="mx-1.5 h-3.5 w-3.5 text-slate-400" />
-                  {[
-                    { id: "all" as const, label: tr("الكل", "All") },
-                    { id: "block" as const, label: tr("برمجة بلوكات", "Block") },
-                    { id: "text" as const, label: tr("برمجة نصية", "Text") },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setLanguageFilter(opt.id)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                        languageFilter === opt.id
-                          ? "bg-white text-MidnightNavyText shadow-sm dark:bg-primary dark:text-white"
-                          : "text-slate-500 hover:text-MidnightNavyText dark:text-darkmuted dark:hover:text-white"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                ))}
               </div>
             </div>
 
-            {/* Numbered Syllabus Stages List */}
+            {/* Controls */}
+            <div className="my-7 flex flex-wrap items-center justify-between gap-4 text-sm font-extrabold text-secondary dark:text-white">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="me-1">{tr("السن:", "Age:")}</span>
+                {ageOptionsForFolder
+                  .filter((o) => o.count > 0)
+                  .map(({ age }) => (
+                    <button
+                      key={age._id}
+                      type="button"
+                      onClick={() => handleSelectAge(age)}
+                      className={pill(String(age._id) === String(selectedAge._id))}
+                    >
+                      {getAgeDisplay(age.age_range, locale)}
+                    </button>
+                  ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="me-1">{tr("النوع:", "Type:")}</span>
+                {[
+                  { id: "all" as const, label: tr("الكل", "All") },
+                  { id: "block" as const, label: tr("بلوكات", "Block") },
+                  { id: "text" as const, label: tr("نصي", "Text") },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLanguageFilter(opt.id)}
+                    className={pill(languageFilter === opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Stages */}
             {activeStages.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-dark_border dark:bg-darklight">
-                <Code2 className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-                <p className="text-sm font-semibold text-slate-500 dark:text-darkmuted">
-                  {tr("لا توجد مراحل مطابقة لهذا الفلتر", "No stages match this filter")}
+              <div className={`bg-white p-10 text-center dark:bg-darklight ${STICKER}`}>
+                <Code2 className="mx-auto mb-3 h-10 w-10 text-secondary dark:text-white" />
+                <p className="text-base font-extrabold text-secondary dark:text-white">
+                  {tr("مفيش مراحل بالفلتر ده. جرّب نوع تاني.", "No stages match. Try another type.")}
                 </p>
               </div>
             ) : (
-              <div className="relative space-y-4">
+              <div>
                 {activeStages.map((stage, idx) => {
-                  const stageNum = String(idx + 1).padStart(2, "0");
-                  const langLabel = getLanguageLabel(stage.language_type, locale);
+                  const fill = PALETTE[idx % PALETTE.length];
                   const block = isBlockTrack(stage.language_type);
-                  const accentColor = selectedFolder.color || "#ff6700";
+                  const open = () => setSelectedStage(stage);
 
                   return (
                     <article
                       key={stage._id || idx}
-                      onClick={() => setSelectedStage(stage)}
-                      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg dark:border-dark_border dark:bg-darklight sm:p-6"
+                      role="button"
+                      tabIndex={0}
+                      onClick={open}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          open();
+                        }
+                      }}
+                      className={`group mb-5 grid cursor-pointer overflow-hidden bg-white transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary dark:bg-darklight md:grid-cols-[110px_1fr_230px] ${STICKER}`}
                     >
-                      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-                        {/* Number + Platform + Copy */}
-                        <div className="flex min-w-0 flex-1 items-start gap-4">
-                          <div className="flex flex-col items-center gap-2 shrink-0">
-                            <span
-                              className="flex h-11 w-11 items-center justify-center rounded-xl text-sm font-black text-white shadow-sm"
-                              style={{ backgroundColor: accentColor }}
-                            >
-                              {stageNum}
-                            </span>
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-MidnightNavyText dark:border-dark_border dark:bg-darkmode dark:text-white">
-                              <PlatformIcon platform={stage.platform} />
-                            </span>
-                          </div>
+                      <div
+                        className="flex items-center justify-center border-b-2 border-secondary py-4 text-5xl font-black dark:border-white/80 md:border-b-0 md:border-e-2"
+                        style={{ backgroundColor: fill, color: inkOn(fill) }}
+                      >
+                        {idx + 1}
+                      </div>
 
-                          <div className="min-w-0 flex-1 space-y-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-MidnightNavyText dark:bg-darkmode dark:text-white">
-                                {stage.platform}
-                              </span>
-                              <span
-                                className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
-                                  block
-                                    ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-                                    : "bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300"
-                                }`}
-                              >
-                                {langLabel}
-                              </span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-darkmuted">
-                                <Clock className="h-3.5 w-3.5 text-primary" />
-                                {stage.duration}
-                              </span>
-                            </div>
-
-                            <h3 className="text-lg font-extrabold text-MidnightNavyText transition-colors group-hover:text-primary dark:text-white sm:text-xl">
-                              {isAr ? stage.title_ar : stage.title_en}
-                            </h3>
-
-                            <p className="line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-darkmuted">
-                              {isAr ? stage.description_ar : stage.description_en}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Metrics + Action */}
-                        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4 dark:border-dark_border md:w-64 md:shrink-0 md:flex-col md:items-end md:border-t-0 md:border-s md:ps-6 md:pt-0">
-                          <div className="flex items-center gap-4 text-xs">
-                            <div className="flex items-center gap-1.5 text-slate-600 dark:text-darkmuted">
-                              <BookOpen className="h-4 w-4 text-primary" />
-                              <strong className="font-extrabold tabular-nums text-MidnightNavyText dark:text-white">
-                                {stage.lessons_count}
-                              </strong>
-                              <span>{tr("درس", "lessons")}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-slate-600 dark:text-darkmuted">
-                              <Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                              <strong className="font-extrabold tabular-nums text-MidnightNavyText dark:text-white">
-                                {stage.projects_count}
-                              </strong>
-                              <span>{tr("مشروع", "projects")}</span>
-                            </div>
-                          </div>
-
-                          <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-extrabold text-MidnightNavyText transition group-hover:bg-primary group-hover:text-white dark:bg-darkmode dark:text-white">
-                            {tr("عرض تفاصيل المرحلة", "Explore Syllabus")}
-                            <ForwardArrow className="h-3.5 w-3.5" />
+                      <div className="min-w-0 px-6 py-5">
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <span
+                            className={`${TAG_BASE} inline-flex items-center gap-1.5 text-secondary ${
+                              block ? "bg-[#FEAF00]" : "bg-[#8FD1C9]"
+                            }`}
+                          >
+                            <PlatformIcon platform={stage.platform} className="h-3.5 w-3.5" />
+                            {stage.platform}
+                          </span>
+                          <span className="text-[13px] font-semibold text-secondary/80 dark:text-darkmuted">
+                            {getLanguageLabel(stage.language_type, locale)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-secondary/80 dark:text-darkmuted">
+                            <Clock className="h-3.5 w-3.5" />
+                            {stage.duration}
                           </span>
                         </div>
+                        <h3 className="text-xl font-black text-secondary dark:text-white sm:text-2xl">
+                          {isAr ? stage.title_ar : stage.title_en}
+                        </h3>
+                        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-secondary/80 dark:text-darkmuted">
+                          {isAr ? stage.description_ar : stage.description_en}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col justify-center gap-2 border-t-2 border-dashed border-slate-400 px-6 py-5 text-sm font-extrabold text-secondary dark:border-dark_border dark:text-white md:border-s-2 md:border-t-0">
+                        <span className="inline-flex items-center gap-2">
+                          <BookOpen className="h-4 w-4" />
+                          {stage.lessons_count} {tr("درس", "lessons")}
+                        </span>
+                        <span className="inline-flex items-center gap-2">
+                          <Layers className="h-4 w-4" />
+                          {stage.projects_count} {tr("مشروع", "projects")}
+                        </span>
+                        <span className="mt-1 inline-flex items-center gap-1.5 text-primary">
+                          {tr("تفاصيل المرحلة", "Stage details")}
+                          <ForwardArrow className="h-4 w-4 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+                        </span>
                       </div>
                     </article>
                   );
                 })}
+
+                <div className="rounded-2xl border-2 border-dashed border-secondary p-4 text-center text-lg font-black text-secondary dark:border-white/80 dark:text-white">
+                  {tr(
+                    "آخر المحطة: مشروع التخرج وشهادة الإتمام",
+                    "Final stop: graduation project and completion certificate",
+                  )}
+                </div>
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Stage Syllabus Modal */}
       {selectedStage && (
         <StageModal
           stage={selectedStage}

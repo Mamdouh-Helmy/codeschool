@@ -69,6 +69,11 @@ const config: Config = {
         "brand-sm": "0 2px 8px 0 rgba(255,103,0,0.15)",
         "brand-md": "0 4px 16px 0 rgba(255,103,0,0.2)",
         "brand-lg": "0 8px 32px 0 rgba(0,77,89,0.25)",
+
+        // ── Sticker shadows (curriculum page) ──
+        sticker: "5px 5px 0 0 #004d59",
+        "sticker-sm": "3px 3px 0 0 #004d59",
+        "sticker-dark": "5px 5px 0 0 #ff6700",
       },
       borderRadius: {
         "14": "0.875rem",
