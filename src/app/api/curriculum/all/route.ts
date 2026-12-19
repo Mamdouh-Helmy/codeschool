@@ -1,8 +1,23 @@
+// src/app/api/curriculum/all/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumStage from "../../../models/CurriculumStage";
 import CurriculumCategory from "../../../models/CurriculumCategory";
 import AgeCategory from "../../../models/AgeCategory";
+
+/** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
+function normalizeOutcomes(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  const arr = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split("\n")
+      : [];
+  return arr
+    .filter((x): x is string => typeof x === "string")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export async function GET() {
   try {
@@ -10,12 +25,12 @@ export async function GET() {
     const [stages, categories, ageCategories] = await Promise.all([
       CurriculumStage.find({})
         .select(
-          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url",
+          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url outcomes_en outcomes_ar",
         )
         .sort({ order_index: 1 })
         .lean(),
       CurriculumCategory.find({})
-        .select("name slug cover_image color order")
+        .select("name slug description cover_image color order")
         .sort({ order: 1, createdAt: 1 })
         .lean(),
       AgeCategory.find({ is_active: true })
@@ -76,7 +91,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const newStage = await CurriculumStage.create(body);
+    const newStage = await CurriculumStage.create({
+      ...body,
+      outcomes_en: normalizeOutcomes(body.outcomes_en) ?? [],
+      outcomes_ar: normalizeOutcomes(body.outcomes_ar) ?? [],
+    });
 
     return NextResponse.json(
       {

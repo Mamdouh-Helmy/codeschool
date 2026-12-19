@@ -1,3 +1,4 @@
+// models/CurriculumCategory.js
 import mongoose from "mongoose";
 
 const CurriculumCategorySchema = new mongoose.Schema(
@@ -13,6 +14,12 @@ const CurriculumCategorySchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       unique: true,
+    },
+    // وصف قصير بيظهر تحت اسم المسار في مودال الاختيار
+    description: {
+      type: String,
+      trim: true,
+      default: "",
     },
     cover_image: {
       type: String,

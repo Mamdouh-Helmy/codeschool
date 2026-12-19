@@ -1,3 +1,4 @@
+// src/app/api/curriculum/categories/[id]/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumCategory from "../../../../models/CurriculumCategory";
@@ -22,6 +23,10 @@ export async function PUT(
     }
     if (typeof body.slug === "string" && body.slug.trim()) {
       updates.slug = body.slug.trim().toLowerCase();
+    }
+    // الوصف ممكن يتفضّى (نص فاضي مسموح)
+    if (typeof body.description === "string") {
+      updates.description = body.description.trim();
     }
     if (typeof body.cover_image === "string") {
       updates.cover_image = body.cover_image.trim();

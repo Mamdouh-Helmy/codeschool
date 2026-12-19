@@ -4,6 +4,20 @@ import { connectDB } from "@/lib/mongodb";
 import CurriculumStage from "../../models/CurriculumStage";
 import AgeCategory from "../../models/AgeCategory";
 
+/** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
+function normalizeOutcomes(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  const arr = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split("\n")
+      : [];
+  return arr
+    .filter((x): x is string => typeof x === "string")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export async function GET(request: Request) {
   try {
     await connectDB();
@@ -45,7 +59,7 @@ export async function POST(request: Request) {
       "age_category_id",
       "title_en",
       "title_ar",
-      "platform", 
+      "platform",
       "language_type",
       "duration",
       "lessons_count",
@@ -54,7 +68,7 @@ export async function POST(request: Request) {
       "description_ar",
       "order_index",
     ];
-    
+
     const missingFields = requiredFields.filter((field) => !body[field]);
 
     if (missingFields.length > 0) {
@@ -69,7 +83,7 @@ export async function POST(request: Request) {
 
     // التحقق من وجود الفئة العمرية باستخدام age_category_id
     const ageCategory = await AgeCategory.findById(body.age_category_id);
-    
+
     if (!ageCategory) {
       return NextResponse.json(
         {
@@ -87,6 +101,9 @@ export async function POST(request: Request) {
       age_range: ageCategory.age_range,
       name_en: ageCategory.name_en,
       name_ar: ageCategory.name_ar,
+      // نقط "هيتعلم إيه؟" (اختيارية)
+      outcomes_en: normalizeOutcomes(body.outcomes_en) ?? [],
+      outcomes_ar: normalizeOutcomes(body.outcomes_ar) ?? [],
     });
 
     return NextResponse.json(
@@ -99,22 +116,22 @@ export async function POST(request: Request) {
     );
   } catch (error: any) {
     console.error("Error creating curriculum stage:", error);
-    
+
     // معالجة أخطاء محددة
-    if (error.name === 'ValidationError') {
+    if (error.name === "ValidationError") {
       return NextResponse.json(
-        { success: false, message: 'Validation error', errors: error.errors },
+        { success: false, message: "Validation error", errors: error.errors },
         { status: 400 }
       );
     }
-    
+
     if (error.code === 11000) {
       return NextResponse.json(
-        { success: false, message: 'Curriculum stage with this order index already exists' },
+        { success: false, message: "Curriculum stage with this order index already exists" },
         { status: 409 }
       );
     }
-    
+
     return NextResponse.json(
       { success: false, message: "Failed to create curriculum stage" },
       { status: 500 }

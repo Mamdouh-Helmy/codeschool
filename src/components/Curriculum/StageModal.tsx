@@ -1,5 +1,5 @@
 'use client';
-import { memo, useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
@@ -70,6 +70,17 @@ export function AgeNum({ value }: { value: string }) {
   );
 }
 
+
+/**
+ * بيحسّن صور Cloudinary (حجم + فورمات + جودة تلقائي).
+ * أي رابط تاني (أو data URL) بيرجع زي ما هو.
+ */
+export function cldUrl(url: string | undefined | null, width = 800): string {
+  if (!url) return '';
+  if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
+  return url.replace('/upload/', `/upload/f_auto,q_auto,w_${width},c_limit/`);
+}
+
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 const StageModal = memo(
@@ -78,6 +89,8 @@ const StageModal = memo(
     const contentRef = useRef<HTMLDivElement>(null);
     const isAr = locale === 'ar';
     const tr = (ar: string, en: string) => (isAr ? ar : en);
+    const [imgFailed, setImgFailed] = useState(false);
+    const hasImg = !!stage.media_url && !imgFailed;
 
     useGSAP(
       () => {
@@ -169,7 +182,7 @@ const StageModal = memo(
           {/* ═════════ Visual side ═════════ */}
           <div
             dir="ltr"
-            className="relative flex h-64 shrink-0 flex-col justify-between overflow-hidden p-7 md:h-auto md:w-[36.7%]"
+            className={`relative flex shrink-0 flex-col justify-between overflow-hidden p-7 md:h-auto md:w-[36.7%] ${hasImg ? 'h-80' : 'h-64'}`}
             style={{ backgroundColor: tile, color: INK }}
           >
             {/* الدايرة الكبيرة (بتدخل جوه البانل من فوق الشمال) */}
@@ -177,12 +190,28 @@ const StageModal = memo(
               aria-hidden
               className="pointer-events-none absolute -left-[90px] -top-[70px] h-[300px] w-[300px] rounded-full bg-white/30"
             />
-            <span
-              aria-hidden
-              className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-[88px]"
-            >
-              {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
-            </span>
+            {hasImg ? (
+              /* صورة المرحلة جاية من الباك (media_url) */
+              <div className="relative flex min-h-0 flex-1 items-center justify-center pb-5 pt-1 md:pb-6">
+                <div className="relative h-full w-full overflow-hidden rounded-2xl border-[3px] border-white/80 bg-white/40 shadow-[0_10px_24px_-8px_rgba(0,48,58,0.45)] md:max-h-[300px]">
+                  <img
+                    src={cldUrl(stage.media_url, 900)}
+                    alt={isAr ? stage.title_ar : stage.title_en}
+                    loading="lazy"
+                    decoding="async"
+                    onError={() => setImgFailed(true)}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+            ) : (
+              <span
+                aria-hidden
+                className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-[88px]"
+              >
+                {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
+              </span>
+            )}
 
             <div dir={isAr ? 'rtl' : 'ltr'} className="relative">
               <span className="inline-flex rounded-full bg-[#00303A] px-3 py-1 text-xs font-black text-white">

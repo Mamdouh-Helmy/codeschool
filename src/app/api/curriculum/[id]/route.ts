@@ -1,7 +1,22 @@
+// src/app/api/curriculum/[id]/route.ts
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import CurriculumStage from '../../../models/CurriculumStage';
 import mongoose from 'mongoose';
+
+/** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
+function normalizeOutcomes(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  const arr = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split('\n')
+      : [];
+  return arr
+    .filter((x): x is string => typeof x === 'string')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export async function GET(
   request: Request,
@@ -19,7 +34,7 @@ export async function GET(
     }
 
     const stage = await CurriculumStage.findById(id).populate('age_category_id');
-    
+
     if (!stage) {
       return NextResponse.json(
         { success: false, message: 'Stage not found' },
@@ -84,9 +99,16 @@ export async function PUT(
       }
     }
 
+    // نقط "هيتعلم إيه؟": نظّفها لو اتبعتت في الطلب
+    const update: Record<string, unknown> = { ...body };
+    const outcomesEn = normalizeOutcomes(body.outcomes_en);
+    const outcomesAr = normalizeOutcomes(body.outcomes_ar);
+    if (outcomesEn !== undefined) update.outcomes_en = outcomesEn;
+    if (outcomesAr !== undefined) update.outcomes_ar = outcomesAr;
+
     const updatedStage = await CurriculumStage.findByIdAndUpdate(
       id,
-      body,
+      update,
       { new: true, runValidators: true }
     );
 

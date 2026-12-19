@@ -35,6 +35,7 @@ interface CategoryItem {
   _id: string;
   name: string;
   slug: string;
+  description?: string;
   cover_image?: string;
   color?: string;
   order?: number;
@@ -50,6 +51,8 @@ interface StageItem {
   projects_count: number;
   description_en: string;
   description_ar: string;
+  outcomes_en?: string[];
+  outcomes_ar?: string[];
   order_index: number;
   age_category_id?: string;
   age_range?: { en: string; ar: string } | string;
@@ -97,6 +100,7 @@ export default function CurriculumCategoriesManager() {
   const [savingFolder, setSavingFolder] = useState(false);
   const [folderForm, setFolderForm] = useState({
     name: "",
+    description: "",
     cover_image: "",
     color: "#ff6700",
     order: 0,
@@ -156,7 +160,13 @@ export default function CurriculumCategoriesManager() {
 
   const openCreateFolder = () => {
     setEditingFolder(null);
-    setFolderForm({ name: "", cover_image: "", color: "#ff6700", order: categories.length });
+    setFolderForm({
+      name: "",
+      description: "",
+      cover_image: "",
+      color: "#ff6700",
+      order: categories.length,
+    });
     setShowFolderForm(true);
   };
 
@@ -165,6 +175,7 @@ export default function CurriculumCategoriesManager() {
     setEditingFolder(cat);
     setFolderForm({
       name: cat.name || "",
+      description: cat.description || "",
       cover_image: cat.cover_image || "",
       color: cat.color || "#ff6700",
       order: cat.order ?? 0,
@@ -465,6 +476,32 @@ export default function CurriculumCategoriesManager() {
                 className={inputCls}
               />
             </div>
+
+            {/* وصف المسار — بيظهر تحت اسم المسار في مودال اختيار المسار */}
+            <div className="md:col-span-4">
+              <label className="block text-xs font-semibold text-MidnightNavyText dark:text-white mb-1">
+                {isAr ? "وصف المسار (اختياري)" : "Track description (optional)"}
+              </label>
+              <input
+                type="text"
+                value={folderForm.description}
+                onChange={(e) =>
+                  setFolderForm({ ...folderForm, description: e.target.value })
+                }
+                maxLength={140}
+                placeholder={
+                  isAr
+                    ? "مثال: ابني ألعابك الأولى وتعلّم أساسيات البرمجة"
+                    : "e.g. Build your first games and learn coding basics"
+                }
+                className={inputCls}
+              />
+              <p className="mt-1 text-[11px] text-SlateBlueText dark:text-darktext">
+                {isAr
+                  ? "سطر واحد قصير، بيظهر للزائر تحت اسم المسار."
+                  : "One short line shown to visitors under the track name."}
+              </p>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <button
@@ -563,6 +600,12 @@ export default function CurriculumCategoriesManager() {
                       </button>
                     </div>
                   </div>
+
+                  {cat.description && (
+                    <p className="mt-3 text-xs text-SlateBlueText dark:text-darktext line-clamp-2">
+                      {cat.description}
+                    </p>
+                  )}
                 </div>
               );
             })}

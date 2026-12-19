@@ -12,11 +12,12 @@ import {
     Save,
     Plus,
     Trash2,
-    Upload,
     ChevronDown,
     Search,
+    CheckCircle2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import CloudinaryImageField from './CloudinaryImageField';
 
 interface AgeRange {
     en: string;
@@ -56,6 +57,8 @@ interface CurriculumStage {
     projects_count: number;
     description_en: string;
     description_ar: string;
+    outcomes_en?: string[];
+    outcomes_ar?: string[];
     media_url?: string;
     order_index: number;
 }
@@ -67,6 +70,13 @@ interface CurriculumStageFormProps {
     onSaved: () => void;
     t: (key: string) => string;
 }
+
+/** نص متعدد الأسطر → array نضيفة (كل سطر نقطة) */
+const linesToArray = (text: string): string[] =>
+    text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
 
 const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: CurriculumStageFormProps) => {
     const [form, setForm] = useState<CurriculumStage>(() => ({
@@ -91,8 +101,21 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
         order_index: initial?.order_index || 1,
     }));
 
+    // نقط "هيتعلم إيه؟" — بنحفظها كنص (كل سطر = نقطة) وبنحوّلها لـ array وقت الحفظ
+    const [outcomesEnText, setOutcomesEnText] = useState<string>(
+        () => (initial?.outcomes_en || []).join('\n'),
+    );
+    const [outcomesArText, setOutcomesArText] = useState<string>(
+        () => (initial?.outcomes_ar || []).join('\n'),
+    );
+
+    // ترجمة بفallback آمن (لو المفتاح مش موجود t بترجّع المفتاح نفسه)
+    const tx = (key: string, fallback: string): string => {
+        const v = t(key);
+        return v && v !== key ? v : fallback;
+    };
+
     const [loading, setLoading] = useState<boolean>(false);
-    const [imagePreview, setImagePreview] = useState<string>('');
 
     // States for dropdown functionality
     const [platforms, setPlatforms] = useState<string[]>(['Code.org', 'Scratch', 'Replit', 'Python', 'JavaScript', 'HTML/CSS']);
@@ -140,10 +163,6 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
     ];
 
     useEffect(() => {
-        if (initial?.media_url) {
-            setImagePreview(initial.media_url);
-        }
-
         // إذا كان تحرير stage موجود، تأكد من تعيين البيانات بشكل صحيح
         if (initial) {
             // إذا كانت البيانات القديمة تحتوي على age_range كـ string، تحويلها إلى object
@@ -342,20 +361,6 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
         (filteredDurations.some(duration => duration.toLowerCase() === durationSearch.toLowerCase()) ||
             filteredCustomDurations.some(duration => duration.toLowerCase() === durationSearch.toLowerCase()));
 
-    // معالجة رفع الصورة
-    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const result = e.target?.result as string;
-                setImagePreview(result);
-                onChange('media_url', result);
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
     // دالة مساعدة للحصول على age_range display
     const getAgeRangeDisplay = (ageRange: AgeRange | string): string => {
         if (!ageRange) return '';
@@ -430,6 +435,9 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                 projects_count: parseInt(form.projects_count.toString()),
                 description_en: form.description_en,
                 description_ar: form.description_ar,
+                // دايماً بنبعتهم (حتى لو فاضيين) عشان تقدر تمسح النقط القديمة
+                outcomes_en: linesToArray(outcomesEnText),
+                outcomes_ar: linesToArray(outcomesArText),
                 media_url: form.media_url,
                 order_index: parseInt(form.order_index.toString()),
             };
@@ -484,6 +492,9 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
     };
 
     const currentLanguageType = getLanguageTypeValue(form.language_type);
+
+    const outcomesEnCount = linesToArray(outcomesEnText).length;
+    const outcomesArCount = linesToArray(outcomesArText).length;
 
     return (
         <form onSubmit={submit} className="space-y-6">
@@ -954,61 +965,36 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                 </div>
             </div>
 
-            {/* Media URL for Stages */}
-            <div className="space-y-3">
+            {/* Course image (Cloudinary) — بتظهر في مودال تفاصيل الكورس */}
+            <div className="space-y-2">
                 <label className="block text-13 font-medium text-MidnightNavyText dark:text-white">
-                    {t('curriculum.media') || "Media (Image/Video)"}
+                    {tx('curriculum.media', 'Course image (shown in the course details popup)')}
                 </label>
-
-                <div className="flex gap-4 items-start">
-                    <div className="flex-1">
-                        <input
-                            type="url"
-                            value={form.media_url}
-                            onChange={(e) => {
-                                onChange('media_url', e.target.value);
-                                setImagePreview(e.target.value);
-                            }}
-                            placeholder="https://example.com/image.jpg"
-                            className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 transition-all duration-200"
-                        />
-                        <div className="mt-2">
-                            <label className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary rounded-lg text-12 cursor-pointer hover:bg-primary/20 transition-colors">
-                                <Upload className="w-3 h-3" />
-                                {t('curriculum.uploadImage') || "Upload Image"}
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handleImageUpload}
-                                    className="hidden"
-                                />
-                            </label>
-                            {imagePreview && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        onChange('media_url', '');
-                                        setImagePreview('');
-                                    }}
-                                    className="ml-2 inline-flex items-center gap-2 px-3 py-1.5 bg-red-500/10 text-red-500 rounded-lg text-12 cursor-pointer hover:bg-red-500/20 transition-colors"
-                                >
-                                    <Trash2 className="w-3 h-3" />
-                                    {t('common.remove') || "Remove"}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {imagePreview && (
-                        <div className="w-20 h-20 border border-PowderBlueBorder rounded-lg overflow-hidden">
+                <CloudinaryImageField
+                    value={form.media_url || ''}
+                    onChange={(url) => onChange('media_url', url)}
+                    folder="curriculum-stages"
+                    placeholder="https://res.cloudinary.com/..."
+                />
+                {form.media_url && (
+                    <div className="mt-2 flex items-center gap-3">
+                        <div className="h-20 w-28 overflow-hidden rounded-lg border border-PowderBlueBorder dark:border-dark_border">
                             <img
-                                src={imagePreview}
+                                src={form.media_url}
                                 alt="Media Preview"
-                                className="w-full h-full object-cover"
+                                className="h-full w-full object-cover"
                             />
                         </div>
-                    )}
-                </div>
+                        <button
+                            type="button"
+                            onClick={() => onChange('media_url', '')}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 bg-red-500/10 text-red-500 rounded-lg text-12 hover:bg-red-500/20 transition-colors"
+                        >
+                            <Trash2 className="w-3 h-3" />
+                            {t('common.remove') || 'Remove'}
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Descriptions */}
@@ -1040,6 +1026,57 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                 </div>
             </div>
 
+            {/* What will they learn? (outcomes) */}
+            <div className="space-y-4 bg-white dark:bg-darkmode rounded-xl p-5 border border-PowderBlueBorder dark:border-dark_border shadow-sm">
+                <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                        <CheckCircle2 className="w-4 h-4 text-primary" />
+                    </div>
+                    <div>
+                        <h3 className="text-15 font-semibold text-MidnightNavyText dark:text-white">
+                            {tx('curriculum.outcomesTitle', 'What will they learn? (optional)')}
+                        </h3>
+                        <p className="text-12 text-SlateBlueText dark:text-darktext">
+                            {tx(
+                                'curriculum.outcomesHint',
+                                'One point per line. 4 points look best in the course popup. If left empty, default points are shown.',
+                            )}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <label className="flex items-center justify-between text-13 font-medium text-MidnightNavyText dark:text-white">
+                            <span>{tx('curriculum.outcomesEn', 'Learning points (English)')}</span>
+                            <span className="text-11 text-SlateBlueText dark:text-darktext">{outcomesEnCount}</span>
+                        </label>
+                        <textarea
+                            value={outcomesEnText}
+                            onChange={(e) => setOutcomesEnText(e.target.value)}
+                            rows={5}
+                            placeholder={'Build a complete game\nLogical thinking\nProblem solving\nGraduation project'}
+                            className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 resize-y transition-all duration-200"
+                        />
+                    </div>
+
+                    <div className="space-y-2">
+                        <label className="flex items-center justify-between text-13 font-medium text-MidnightNavyText dark:text-white">
+                            <span>{tx('curriculum.outcomesAr', 'Learning points (Arabic)')}</span>
+                            <span className="text-11 text-SlateBlueText dark:text-darktext">{outcomesArCount}</span>
+                        </label>
+                        <textarea
+                            value={outcomesArText}
+                            onChange={(e) => setOutcomesArText(e.target.value)}
+                            rows={5}
+                            dir="rtl"
+                            placeholder={'بناء لعبة كاملة\nالتفكير المنطقي\nحل المشكلات\nمشروع تخرج'}
+                            className="w-full px-3 py-2.5 border border-PowderBlueBorder dark:border-dark_border outline-none rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent dark:bg-dark_input dark:text-white text-13 resize-y transition-all duration-200"
+                        />
+                    </div>
+                </div>
+            </div>
+
             {/* Action Buttons */}
             <div className="flex gap-3 pt-4 border-t border-PowderBlueBorder dark:border-dark_border">
                 <button
@@ -1060,7 +1097,7 @@ const CurriculumStageForm = ({ initial, categories, onClose, onSaved, t }: Curri
                             <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                             {t('common.saving') || "Saving..."}
                         </>
-                    ) : initial ? (
+                    ) : initial?._id ? (
                         <>
                             <Save className="w-3 h-3" />
                             {t('curriculum.updateStage') || "Update Stage"}

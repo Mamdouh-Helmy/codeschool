@@ -1,3 +1,4 @@
+// src/app/api/curriculum/categories/route.ts
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumCategory from "../../../models/CurriculumCategory";
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
     const category = await CurriculumCategory.create({
       name,
       slug,
+      description: typeof body.description === "string" ? body.description.trim() : "",
       cover_image: typeof body.cover_image === "string" ? body.cover_image.trim() : "",
       color: typeof body.color === "string" && body.color.trim() ? body.color.trim() : "#f97316",
       order: Number.isFinite(Number(body.order)) ? Number(body.order) : 0,

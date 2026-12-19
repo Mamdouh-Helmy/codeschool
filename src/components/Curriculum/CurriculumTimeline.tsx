@@ -12,6 +12,7 @@ import StageModal, {
   STAGE_GLYPHS,
   TILE_COLORS,
   splitAge,
+  cldUrl,
 } from "./StageModal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -142,6 +143,55 @@ function getLanguageLabel(lt: LanguageType | string | undefined, locale: string)
   return lt;
 }
 
+// ─── Folder thumbnail (صورة المسار من الباك: cover_image) ─────────────────────
+
+function FolderThumb({
+  folder,
+  index,
+  size = 60,
+  selected = false,
+}: {
+  folder: CurriculumCategory;
+  index: number;
+  size?: number;
+  selected?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = folder.cover_image && !failed ? cldUrl(folder.cover_image, size * 3) : "";
+  const radius = size < 40 ? "rounded-lg" : "rounded-2xl";
+
+  return (
+    <span
+      aria-hidden
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden border-2 ${radius} ${
+        selected
+          ? "border-[#00303A] dark:border-[#FEAF00]"
+          : "border-[#00303A]/10 dark:border-white/10"
+      }`}
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: src ? undefined : folder.color || "#FEAF00",
+      }}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span className="text-xl font-black text-[#00303A]">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+      )}
+    </span>
+  );
+}
+
 // ─── Selection wizard (مودال الخطوتين) ─────────────────────────────────────────
 
 interface WizardProps {
@@ -261,13 +311,11 @@ function SelectionWizard({
                         type="button"
                         onClick={() => onPickFolder(f)}
                         aria-pressed={selected}
-                        className={`flex w-full items-center gap-4 rounded-2xl border-2 px-5 py-4 text-start transition sm:gap-6 sm:px-6 ${
+                        className={`flex w-full items-center gap-4 rounded-2xl border-2 px-4 py-3 text-start transition sm:gap-5 sm:px-5 ${
                           selected ? selectedCls : idleCls
                         }`}
                       >
-                        <span className={`w-9 shrink-0 text-2xl font-black ${MUTED}`}>
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
+                        <FolderThumb folder={f} index={i} selected={selected} />
                         <span className="min-w-0 flex-1">
                           <span className={`block text-lg font-black ${INK}`}>{f.name}</span>
                           {f.description && (
@@ -311,6 +359,7 @@ function SelectionWizard({
             <div
               className={`mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-extrabold dark:bg-white/10 ${INK}`}
             >
+              {draftFolder.cover_image && <FolderThumb folder={draftFolder} index={0} size={28} />}
               <span className={MUTED}>{tr("المسار:", "Track:")}</span>
               <span>{draftFolder.name}</span>
               <button

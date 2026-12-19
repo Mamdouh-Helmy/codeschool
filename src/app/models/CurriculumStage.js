@@ -38,6 +38,11 @@ const CurriculumStageSchema = new mongoose.Schema({
   description_en: { type: String, required: true },
   description_ar: { type: String, required: true },
   media_url: { type: String }, // image or video URL
+
+  // اختياري: نقط "هيتعلم إيه؟" في المودال (لو فاضية بيعرض نقط احتياطية)
+  outcomes_en: { type: [String], default: [] },
+  outcomes_ar: { type: [String], default: [] },
+
   order_index: { type: Number, required: true } // 1-6
 }, { timestamps: true });
 
