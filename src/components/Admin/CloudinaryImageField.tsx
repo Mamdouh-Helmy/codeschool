@@ -11,6 +11,11 @@ interface CloudinaryImageFieldProps {
   placeholder?: string;
 }
 
+const LINE = "border-secondary dark:border-[#3b4551]";
+const LINE_INK = "border-secondary dark:border-[#05080d]";
+
+const INPUT = `w-full rounded-xl border-2 ${LINE} bg-white px-3 py-2 text-sm font-semibold text-secondary outline-none transition placeholder:text-slate-400 focus:bg-[#FFF4E3] focus:ring-4 focus:ring-[#FEAF00]/60 dark:bg-darkmode dark:text-white dark:placeholder:text-darksubtle dark:focus:border-[#FEAF00] dark:focus:bg-darklight dark:focus:ring-[#FEAF00]/30`;
+
 export default function CloudinaryImageField({
   value,
   onChange,
@@ -53,7 +58,7 @@ export default function CloudinaryImageField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder || t("cms.common.upload")}
-        className="w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-3 py-2 text-sm text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none"
+        className={INPUT}
       />
       <input
         ref={inputRef}
@@ -66,12 +71,12 @@ export default function CloudinaryImageField({
         type="button"
         disabled={uploading}
         onClick={() => inputRef.current?.click()}
-        className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-ElectricAqua hover:bg-ElectricAqua/90 text-white px-3.5 py-2 text-xs font-semibold transition-all disabled:opacity-50"
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 ${LINE_INK} bg-[#8FD1C9] px-3.5 py-2 text-xs font-black text-[#00303A] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 disabled:opacity-60 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary`}
       >
         {uploading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Upload className="w-3.5 h-3.5" />
+          <Upload className="h-3.5 w-3.5" />
         )}
         <span>{uploading ? "..." : t("cms.common.upload")}</span>
       </button>

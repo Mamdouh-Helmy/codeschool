@@ -51,16 +51,16 @@ interface StageModalProps {
 
 type TabKey = 'overview' | 'curriculum' | 'skills' | 'timeline';
 
-// ─── Sticker tokens (same as CurriculumTimeline) ──────────────────────────────
+// ─── Sticker tokens (نفس CurriculumTimeline) ─────────────────────────────────
 const PALETTE = ['#FFB9A0', '#FEAF00', '#FF6700', '#8FD1C9'];
 const INK = '#00303A';
 
-const STICKER =
-  'border-2 border-secondary rounded-2xl shadow-sticker dark:border-white/80 dark:shadow-sticker-dark';
-const BOX =
-  'rounded-xl border-2 border-secondary bg-white dark:border-white/80 dark:bg-darklight';
-const TAG_BASE =
-  'inline-block rounded-full border-2 border-secondary px-3 text-[13px] font-extrabold dark:border-white/80';
+const LINE = 'border-secondary dark:border-[#3b4551]';
+const LINE_INK = 'border-secondary dark:border-[#05080d]';
+
+const STICKER = `rounded-2xl border-2 ${LINE} shadow-sticker dark:shadow-[5px_5px_0_0_#0d5f6e]`;
+const BOX = `rounded-xl border-2 ${LINE} bg-white dark:bg-darklight`;
+const TAG_BASE = 'inline-block rounded-full border-2 px-3 text-[13px] font-extrabold';
 
 const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProps) => {
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -221,7 +221,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
               {curriculumMetrics.map((item, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border-2 border-secondary p-4 text-center dark:border-white/80"
+                  className={`rounded-xl border-2 p-4 text-center ${LINE_INK}`}
                   style={{ backgroundColor: PALETTE[idx % PALETTE.length], color: INK }}
                 >
                   <div className="text-3xl font-black tabular-nums">{item.count}</div>
@@ -240,7 +240,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                   : ['Live interactive instruction', 'Practical exercises & challenges', 'Progressive real projects', 'Periodic progress assessments']
                 ).map((line, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-sm border-2 border-secondary bg-[#FEAF00] dark:border-white/80" />
+                    <span className={`h-2 w-2 shrink-0 rounded-sm border-2 bg-[#FEAF00] ${LINE_INK}`} />
                     <span>{line}</span>
                   </div>
                 ))}
@@ -260,7 +260,9 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                     {item.progress}%
                   </span>
                 </div>
-                <div className="h-3 w-full overflow-hidden rounded-full border-2 border-secondary bg-[#FFF4E3] dark:border-white/80 dark:bg-darkmode">
+                <div
+                  className={`h-3 w-full overflow-hidden rounded-full border-2 bg-[#FFF4E3] dark:bg-darkmode ${LINE}`}
+                >
                   <div
                     className="h-full bg-primary transition-all duration-700"
                     style={{ width: `${item.progress}%` }}
@@ -278,7 +280,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
               <div key={week.week} className={`${BOX} space-y-2.5 p-4`}>
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-secondary text-sm font-black dark:border-white/80"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 text-sm font-black ${LINE_INK}`}
                     style={{ backgroundColor: PALETTE[i % PALETTE.length], color: INK }}
                   >
                     {week.week}
@@ -288,7 +290,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                 <ul className="space-y-1.5 text-xs font-semibold text-secondary/80 dark:text-darkmuted">
                   {week.topics.map((topic, k) => (
                     <li key={k} className="flex items-center gap-2">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary dark:bg-white" />
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary dark:bg-darkmuted" />
                       <span>{topic}</span>
                     </li>
                   ))}
@@ -301,7 +303,11 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
   };
 
   const detailRows = [
-    { icon: Cpu, label: isAr ? 'المستوى' : 'Level', value: stage.difficulty_level || 'Beginner' },
+    {
+      icon: Cpu,
+      label: isAr ? 'المستوى' : 'Level',
+      value: stage.difficulty_level || (isAr ? 'مبتدئ' : 'Beginner'),
+    },
     { icon: Clock, label: isAr ? 'المدة' : 'Duration', value: stage.duration },
     { icon: Code2, label: isAr ? 'نوع البرمجة' : 'Track', value: getLanguageType() },
     { icon: BookOpen, label: t('curriculum.lessons') || (isAr ? 'الدروس' : 'Lessons'), value: stage.lessons_count },
@@ -311,7 +317,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
   return (
     <div
       ref={modalRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/75 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-secondary/75 p-3 dark:bg-black/70 sm:p-5"
       onClick={handleClose}
     >
       <div
@@ -322,10 +328,14 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 border-b-2 border-secondary bg-[#FEAF00] px-5 py-4 text-secondary dark:border-white/80 sm:px-7">
+        <div
+          className={`flex items-center justify-between gap-4 border-b-2 bg-[#FEAF00] px-5 py-4 text-secondary sm:px-7 ${LINE_INK}`}
+        >
           <div className="min-w-0">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className={`${TAG_BASE} bg-white`}>{stage.platform}</span>
+              <span className={`${TAG_BASE} bg-white border-secondary dark:border-[#05080d]`}>
+                {stage.platform}
+              </span>
               <span className="text-xs font-extrabold">{getLanguageType()}</span>
             </div>
             <h3 className="truncate text-xl font-black sm:text-2xl">
@@ -337,7 +347,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
             type="button"
             onClick={handleClose}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-secondary bg-white text-secondary transition hover:bg-secondary hover:text-white"
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 bg-white text-secondary transition hover:bg-secondary hover:text-white dark:border-[#05080d] dark:hover:bg-[#05080d] ${'border-secondary'}`}
           >
             <X className="h-5 w-5" />
           </button>
@@ -348,7 +358,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-8">
               {stage.media_url && (
-                <div className="overflow-hidden rounded-xl border-2 border-secondary bg-white dark:border-white/80 dark:bg-darklight">
+                <div className={`overflow-hidden rounded-xl border-2 bg-white dark:bg-darklight ${LINE}`}>
                   {stage.media_url.includes('youtube') || stage.media_url.includes('vimeo') ? (
                     <div className="aspect-video">
                       <iframe src={stage.media_url} className="h-full w-full" allowFullScreen loading="lazy" />
@@ -383,8 +393,8 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                         onClick={() => setActiveTab(tab.key)}
                         className={`${TAG_BASE} inline-flex items-center gap-2 whitespace-nowrap py-1.5 text-sm transition ${
                           active
-                            ? 'bg-secondary text-white dark:bg-white dark:text-secondary'
-                            : 'bg-white text-secondary hover:bg-[#FEAF00] dark:bg-darklight dark:text-white dark:hover:bg-darkmode'
+                            ? 'border-secondary bg-secondary text-white dark:border-[#FEAF00] dark:bg-[#FEAF00] dark:text-secondary'
+                            : 'border-secondary bg-white text-secondary hover:bg-[#FEAF00] dark:border-[#3b4551] dark:bg-darklight dark:text-white dark:hover:bg-darkmode'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -405,7 +415,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                   {t('curriculum.stageOverview') || (isAr ? 'تفاصيل المرحلة' : 'Stage details')}
                 </h4>
 
-                <dl className="divide-y-2 divide-dashed divide-slate-300 text-sm dark:divide-dark_border">
+                <dl className="divide-y-2 divide-dashed divide-slate-300 text-sm dark:divide-[#2b333d]">
                   {detailRows.map((row) => {
                     const Icon = row.icon;
                     return (
@@ -424,7 +434,7 @@ const StageModal = memo(({ stage, onClose, onEnroll, t, locale }: StageModalProp
                   <button
                     type="button"
                     onClick={() => onEnroll(stage)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-secondary bg-primary px-4 py-3 text-base font-black text-[#00303A] shadow-sticker-sm transition hover:-translate-y-0.5 dark:border-white/80"
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 bg-primary px-4 py-3 text-base font-black text-[#00303A] shadow-sticker-sm transition-all duration-150 hover:-translate-y-0.5 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none dark:shadow-[3px_3px_0_0_#0d5f6e] ${LINE_INK}`}
                   >
                     <span>{t('curriculum.enrollNow') || (isAr ? 'اشترك الآن' : 'Enroll now')}</span>
                     <ArrowUpRight className="h-4 w-4" />

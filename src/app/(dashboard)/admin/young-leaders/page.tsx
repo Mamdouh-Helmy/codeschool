@@ -41,6 +41,29 @@ const EMPTY_FORM = {
   order: 0,
 };
 
+// ─── Sticker tokens (same family as Curriculum / About) ───────────────────────
+const PALETTE = ["#FFB9A0", "#FEAF00", "#FF6700", "#8FD1C9"];
+const INK = "#00303A";
+
+const LINE = "border-secondary dark:border-[#3b4551]";
+const LINE_INK = "border-secondary dark:border-[#05080d]";
+const DASH = "border-slate-300 dark:border-[#2b333d]";
+
+const FOCUS =
+  "focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+const CARD = `rounded-2xl border-2 ${LINE} bg-white shadow-sticker dark:bg-darklight dark:shadow-[5px_5px_0_0_#0d5f6e]`;
+
+const PRESS =
+  "transition-all duration-150 hover:-translate-y-1 hover:shadow-[8px_8px_0_0_#004d59] dark:hover:shadow-[8px_8px_0_0_#0d5f6e] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none";
+
+const INPUT = `w-full rounded-xl border-2 ${LINE} bg-white px-3.5 py-2 text-sm font-semibold text-secondary outline-none transition placeholder:text-slate-400 focus:bg-[#FFF4E3] focus:ring-4 focus:ring-[#FEAF00]/60 dark:bg-darkmode dark:text-white dark:placeholder:text-darksubtle dark:focus:border-[#FEAF00] dark:focus:bg-darklight dark:focus:ring-[#FEAF00]/30`;
+
+const BTN_PRIMARY = `inline-flex items-center gap-2 rounded-xl border-2 ${LINE_INK} bg-primary px-5 py-2.5 text-sm font-black text-[#00303A] shadow-sticker-sm transition-all duration-150 hover:-translate-y-0.5 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:opacity-60 dark:shadow-[3px_3px_0_0_#0d5f6e] ${FOCUS}`;
+const BTN_GHOST = `inline-flex items-center gap-1.5 rounded-xl border-2 ${LINE} bg-white px-4 py-2 text-sm font-extrabold text-secondary transition hover:bg-[#FEAF00] dark:bg-darkmode dark:text-white dark:hover:bg-darklight ${FOCUS}`;
+const BTN_ICON = `rounded-lg border-2 border-transparent p-2 text-secondary transition hover:border-secondary hover:bg-[#FEAF00] dark:text-white dark:hover:border-[#3b4551] dark:hover:bg-darkmode ${FOCUS}`;
+const BTN_DEL = `rounded-lg border-2 border-transparent p-2 text-rose-600 transition hover:border-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:border-rose-400/60 dark:hover:bg-rose-500/10 ${FOCUS}`;
+
 export default function AdminYoungLeadersPage() {
   const { t } = useI18n();
   const [leaders, setLeaders] = useState<Leader[]>([]);
@@ -126,78 +149,69 @@ export default function AdminYoungLeadersPage() {
   );
   const featuredCount = leaders.filter((l) => l.featured !== false).length;
 
-  const inputCls =
-    "w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-3.5 py-2.5 text-sm text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none transition";
-
   return (
     <div className="space-y-6">
-      {/* Native Dashboard Header */}
-      <div className="bg-white dark:bg-darkmode rounded-2xl shadow-sm p-6 border border-PowderBlueBorder dark:border-dark_border">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      {/* Header */}
+      <div className={`p-5 sm:p-6 ${CARD}`}>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Award className="w-6 h-6" />
-            </div>
+            <span
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 bg-[#FEAF00] ${LINE_INK}`}
+              style={{ color: INK }}
+            >
+              <Award className="h-6 w-6" />
+            </span>
             <div className="space-y-1">
-              <h1 className="text-2xl font-bold text-MidnightNavyText dark:text-white">
+              <h1 className="text-2xl font-black text-secondary dark:text-white">
                 {t("cms.leaders.title")}
               </h1>
-              <p className="text-sm text-SlateBlueText dark:text-darktext max-w-2xl">
+              <p className="max-w-2xl text-sm font-semibold text-secondary/70 dark:text-darkmuted">
                 {t("cms.leaders.subtitle")}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={openNew}
-              className="bg-primary hover:bg-primary/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm transition-all duration-300 shadow-md hover:shadow-lg flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              {t("cms.leaders.addStudent")}
-            </button>
-          </div>
+          <button type="button" onClick={openNew} className={BTN_PRIMARY}>
+            <Plus className="h-4 w-4" />
+            {t("cms.leaders.addStudent")}
+          </button>
         </div>
       </div>
 
       {/* Stats + Search */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-darkmode rounded-xl p-4 border border-PowderBlueBorder dark:border-dark_border shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs text-SlateBlueText dark:text-darktext uppercase tracking-wide">
-              {t("cms.leaders.total")}
-            </p>
-            <p className="text-2xl font-bold text-MidnightNavyText dark:text-white mt-1">
-              {leaders.length}
-            </p>
-          </div>
-          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary">
-            <Users className="w-5 h-5" />
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {[
+          { label: t("cms.leaders.total"), value: leaders.length, icon: Users, fill: PALETTE[3] },
+          { label: t("cms.leaders.featured"), value: featuredCount, icon: Star, fill: PALETTE[0] },
+        ].map((s) => {
+          const Icon = s.icon;
+          return (
+            <div key={s.label} className={`flex items-center justify-between p-4 ${CARD}`}>
+              <div>
+                <p className="text-xs font-extrabold text-secondary/70 dark:text-darkmuted">
+                  {s.label}
+                </p>
+                <p className="mt-1 text-3xl font-black tabular-nums text-secondary dark:text-white">
+                  {s.value}
+                </p>
+              </div>
+              <span
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 ${LINE_INK}`}
+                style={{ backgroundColor: s.fill, color: INK }}
+              >
+                <Icon className="h-5 w-5" />
+              </span>
+            </div>
+          );
+        })}
 
-        <div className="bg-white dark:bg-darkmode rounded-xl p-4 border border-PowderBlueBorder dark:border-dark_border shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs text-SlateBlueText dark:text-darktext uppercase tracking-wide">
-              {t("cms.leaders.featured")}
-            </p>
-            <p className="text-2xl font-bold text-MidnightNavyText dark:text-white mt-1">
-              {featuredCount}
-            </p>
-          </div>
-          <div className="w-10 h-10 bg-ElectricAqua/15 rounded-lg flex items-center justify-center text-ElectricAqua">
-            <Star className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-darkmode rounded-xl p-4 border border-PowderBlueBorder dark:border-dark_border shadow-sm flex items-center">
+        <div className={`flex items-center p-4 ${CARD}`}>
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-SlateBlueText absolute start-3 top-1/2 -translate-y-1/2" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/60 dark:text-darkmuted" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("cms.leaders.search")}
-              className="w-full rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input ps-9 pe-3 py-2 text-sm text-MidnightNavyText dark:text-white focus:border-primary focus:outline-none"
+              className={`${INPUT} ps-9`}
             />
           </div>
         </div>
@@ -205,51 +219,51 @@ export default function AdminYoungLeadersPage() {
 
       {/* Form */}
       {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white dark:bg-darkmode rounded-xl p-6 border border-primary/40 shadow-sm space-y-5"
-        >
-          <div className="flex items-center justify-between border-b border-PowderBlueBorder dark:border-dark_border pb-3">
-            <h2 className="font-bold text-lg text-MidnightNavyText dark:text-white">
+        <form onSubmit={handleSubmit} className={`space-y-5 p-5 sm:p-6 ${CARD}`}>
+          <div className={`flex items-center justify-between border-b-2 border-dashed pb-3 ${DASH}`}>
+            <h2 className="text-lg font-black text-secondary dark:text-white">
               {editing ? t("cms.leaders.editStudent") : t("cms.leaders.newStudent")}
             </h2>
             <button
               type="button"
+              aria-label="Close"
               onClick={() => setShowForm(false)}
-              className="p-1.5 rounded-lg text-SlateBlueText hover:bg-IcyBreeze dark:hover:bg-dark_input"
+              className={BTN_ICON}
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="flex flex-col md:flex-row gap-5 items-start">
-            <div className="w-24 h-24 rounded-xl overflow-hidden bg-IcyBreeze dark:bg-dark_input border border-PowderBlueBorder dark:border-dark_border shrink-0 flex items-center justify-center">
+          <div className="flex flex-col items-start gap-5 md:flex-row">
+            <div
+              className={`flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-[#FFF4E3] dark:bg-darkmode ${LINE}`}
+            >
               {form.image ? (
-                <img src={form.image} alt="" className="w-full h-full object-cover" />
+                <img src={form.image} alt="" className="h-full w-full object-cover" />
               ) : (
-                <Users className="w-8 h-8 text-SlateBlueText" />
+                <Users className="h-8 w-8 text-secondary/50 dark:text-darkmuted" />
               )}
             </div>
 
-            <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3.5 w-full">
+            <div className="grid w-full flex-1 grid-cols-1 gap-3.5 md:grid-cols-3">
               <input
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder={t("cms.leaders.name")}
-                className={inputCls}
+                className={INPUT}
               />
               <input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder={t("cms.leaders.track")}
-                className={inputCls}
+                className={INPUT}
               />
               <input
                 value={form.age}
                 onChange={(e) => setForm({ ...form, age: e.target.value })}
                 placeholder={t("cms.leaders.age")}
-                className={inputCls}
+                className={INPUT}
               />
               <CloudinaryImageField
                 value={form.image}
@@ -261,13 +275,13 @@ export default function AdminYoungLeadersPage() {
                 value={form.video}
                 onChange={(e) => setForm({ ...form, video: e.target.value })}
                 placeholder={t("cms.leaders.video")}
-                className={inputCls}
+                className={INPUT}
               />
               <input
                 value={form.portfolioLink}
                 onChange={(e) => setForm({ ...form, portfolioLink: e.target.value })}
                 placeholder={t("cms.leaders.portfolio")}
-                className={inputCls}
+                className={INPUT}
               />
             </div>
           </div>
@@ -277,43 +291,43 @@ export default function AdminYoungLeadersPage() {
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             placeholder={t("cms.leaders.bio")}
-            className={inputCls}
+            className={INPUT}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-PowderBlueBorder dark:border-dark_border">
-            <div className="flex items-center gap-5">
-              <label className="inline-flex items-center gap-2 text-sm font-medium text-MidnightNavyText dark:text-white cursor-pointer">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed pt-4 ${DASH}`}
+          >
+            <div className="flex flex-wrap items-center gap-4">
+              <label
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-sm font-extrabold transition ${
+                  form.featured
+                    ? `${LINE_INK} bg-[#FEAF00] text-[#00303A]`
+                    : `${LINE} bg-white text-secondary dark:bg-darkmode dark:text-white`
+                }`}
+              >
                 <input
                   type="checkbox"
                   checked={form.featured}
                   onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-                  className="accent-primary w-4 h-4"
+                  className="h-4 w-4 accent-secondary"
                 />
                 {t("cms.leaders.featuredToggle")}
               </label>
-              <label className="inline-flex items-center gap-2 text-sm font-medium text-MidnightNavyText dark:text-white">
+              <label className="inline-flex items-center gap-2 text-sm font-extrabold text-secondary dark:text-white">
                 {t("cms.leaders.order")}:
                 <input
                   type="number"
                   value={form.order}
                   onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
-                  className="w-20 rounded-lg border border-PowderBlueBorder dark:border-dark_border bg-IcyBreeze dark:bg-dark_input px-2.5 py-1 text-sm"
+                  className={`${INPUT} !w-20 !py-1 tabular-nums`}
                 />
               </label>
             </div>
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setShowForm(false)}
-                className="px-4 py-2 rounded-lg text-sm text-SlateBlueText hover:bg-IcyBreeze dark:hover:bg-dark_input"
-              >
+              <button type="button" onClick={() => setShowForm(false)} className={BTN_GHOST}>
                 {t("cms.common.cancel")}
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-semibold disabled:opacity-50"
-              >
+              <button type="submit" disabled={saving} className={BTN_PRIMARY}>
                 {saving ? t("cms.common.saving") : t("cms.common.saveChanges")}
               </button>
             </div>
@@ -323,85 +337,107 @@ export default function AdminYoungLeadersPage() {
 
       {/* Grid */}
       {loading ? (
-        <div className="flex justify-center items-center p-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
+        <div className="flex items-center justify-center p-12">
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-secondary/20 border-t-primary dark:border-white/10 dark:border-t-primary" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white dark:bg-darkmode rounded-xl border border-PowderBlueBorder dark:border-dark_border p-12 text-center text-SlateBlueText dark:text-darktext">
+        <div
+          className={`p-12 text-center text-base font-extrabold text-secondary dark:text-white ${CARD}`}
+        >
           {t("cms.leaders.empty")}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((l) => (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((l, idx) => (
             <div
               key={l._id}
-              className="group bg-white dark:bg-darkmode rounded-2xl border border-PowderBlueBorder dark:border-dark_border overflow-hidden shadow-sm hover:shadow-lg hover:border-primary/40 transition-all flex flex-col"
+              className={`group flex flex-col overflow-hidden ${CARD} ${PRESS}`}
             >
-              <div className="relative h-52 bg-IcyBreeze dark:bg-dark_input overflow-hidden">
+              <div
+                className={`relative h-52 overflow-hidden border-b-2 ${LINE_INK}`}
+                style={{
+                  backgroundColor: l.image ? undefined : PALETTE[idx % PALETTE.length],
+                }}
+              >
                 {l.image ? (
                   <img
                     src={l.image}
                     alt={l.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-4xl font-bold text-primary/60">
+                  <div
+                    className="flex h-full w-full items-center justify-center text-6xl font-black"
+                    style={{ color: INK }}
+                  >
                     {l.name.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 to-transparent" />
                 {l.featured && (
-                  <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-primary text-white px-3 py-1 text-[11px] font-semibold shadow">
-                    <Star className="w-3 h-3 fill-current" /> {t("cms.leaders.featured")}
+                  <span
+                    className={`absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border-2 bg-[#FEAF00] px-3 py-0.5 text-[11px] font-black text-[#00303A] ${LINE_INK}`}
+                  >
+                    <Star className="h-3 w-3 fill-current" /> {t("cms.leaders.featured")}
                   </span>
                 )}
                 {l.age && (
-                  <span className="absolute top-3 end-3 rounded-full bg-black/60 backdrop-blur text-white px-2.5 py-1 text-[11px] font-medium">
+                  <span
+                    className={`absolute end-3 top-3 rounded-full border-2 bg-white px-2.5 py-0.5 text-[11px] font-black text-secondary dark:bg-[#05080d] dark:text-white ${LINE_INK}`}
+                  >
                     {l.age}
                   </span>
                 )}
                 <div className="absolute bottom-3 start-4 end-4">
-                  <h3 className="font-bold text-lg text-white truncate">{l.name}</h3>
-                  <p className="text-xs text-amber-300 font-semibold truncate">{l.title}</p>
+                  <h3 className="truncate text-lg font-black text-white">{l.name}</h3>
+                  <p className="truncate text-xs font-extrabold text-[#FEAF00]">{l.title}</p>
                 </div>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <p className="text-xs text-SlateBlueText dark:text-darktext line-clamp-2 min-h-[2rem]">
+              <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-secondary/80 dark:text-darkmuted">
                   {l.description || "—"}
                 </p>
 
-                <div className="flex items-center justify-between pt-3 border-t border-PowderBlueBorder dark:border-dark_border">
+                <div
+                  className={`flex items-center justify-between border-t-2 border-dashed pt-3 ${DASH}`}
+                >
                   {l.portfolioLink ? (
                     <a
                       href={l.portfolioLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-black text-primary hover:underline"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5" />
                       <span>Portfolio</span>
                     </a>
                   ) : (
-                    <span className="text-xs text-SlateBlueText">#{l.order ?? 0}</span>
+                    <span
+                      className={`rounded-md border-2 px-2 text-xs font-black tabular-nums text-secondary dark:text-white ${LINE}`}
+                    >
+                      #{l.order ?? 0}
+                    </span>
                   )}
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={() => openEdit(l)}
-                      className="p-2 rounded-xl text-SlateBlueText hover:text-primary hover:bg-IcyBreeze dark:hover:bg-dark_input transition"
+                      className={BTN_ICON}
                       title={t("cms.common.edit")}
+                      aria-label={t("cms.common.edit")}
                     >
-                      <Pencil className="w-4 h-4" />
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(l._id)}
-                      className="p-2 rounded-xl text-SlateBlueText hover:text-red-500 hover:bg-red-500/10 transition"
+                      className={BTN_DEL}
                       title={t("cms.common.delete")}
+                      aria-label={t("cms.common.delete")}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
