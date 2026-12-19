@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, FolderOpen, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useLocale } from "@/app/context/LocaleContext";
-import StageModal, {
-  type CurriculumStage,
-  type LanguageType,
-  AgeNum,
-  STAGE_GLYPHS,
-  TILE_COLORS,
-  splitAge,
-} from "./StageModal";
+import type { CurriculumStage, LanguageType } from "./StageModal";
+import { AgeNum, STAGE_GLYPHS, TILE_COLORS, parseAge } from "./curriculumShared";
+
+// مودال تفاصيل الكورس (فيه gsap التقيل) بيتحمّل بس لما الزائر يفتح كورس.
+const StageModal = dynamic(() => import("./StageModal"), { ssr: false });
+const preloadStageModal = () => {
+  void import("./StageModal");
+};
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ interface CurriculumCategory {
   name: string;
   slug: string;
   cover_image?: string;
-  description?: string; // ضيفه في select بتاع الصفحة عشان يظهر تحت اسم المسار
+  description?: string;
   color?: string;
   order?: number;
 }
@@ -57,6 +58,7 @@ interface AgeOption {
 }
 
 const GENERAL_FOLDER_ID = "__general__";
+const NO_STAGES: CurriculumStage[] = [];
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
@@ -65,14 +67,21 @@ const INK = "text-[#00303A] dark:text-white";
 const MUTED = "text-[#00303A]/65 dark:text-darkmuted";
 const ORANGE_TXT = "text-[#C2410C] dark:text-[#FB923C]";
 
-// ألوان البوب أب: دايماً كريمي زي تصميم StageModal (من غير دارك)
+// ألوان البوب أب: دايماً كريمي (من غير دارك)
 const W_INK = "text-[#00303A]";
 const W_MUTED = "text-[#00303A]/65";
 const W_ORANGE = "text-[#C2410C]";
 
+/**
+ * عناوين البوب أب بنثبّت لونها inline، لأن ستايل الـ h1–h6 العام في الدارك مود
+ * (dark:text-white) كان بيغلب الكلاسات ويخلّي العنوان أبيض على كريمي.
+ */
+const WIZARD_HEADING: React.CSSProperties = { color: "#00303A" };
+
 const BTN =
   "inline-flex items-center justify-center gap-2 rounded-full bg-[#FF6700] px-8 py-3 text-sm font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
 
+// لازم يطابق خلفية صفحة /curriculum (page.tsx) عشان ما يبقاش فوق أبيض وتحت بيج
 const SECTION_BG: Record<CurriculumVariant, string> = {
   tickets: "bg-[#FBF3E1] dark:bg-darkmode",
   polaroid: "bg-[#E8DCC0] dark:bg-darkmode",
@@ -85,7 +94,7 @@ const GRID_PAPER: React.CSSProperties = {
   backgroundSize: "26px 26px",
 };
 
-/** سكرول بار رفيع وبلون هادي جوه البوب أب (بدل السكرول الافتراضي الرخم) */
+/** سكرول بار رفيع وهادي جوه البوب أب */
 const WIZARD_SCROLL: React.CSSProperties = {
   scrollbarWidth: "thin",
   scrollbarColor: "rgba(0,48,58,.28) transparent",
@@ -111,6 +120,9 @@ const BENTO_SPAN = [
 
 const POLAROID_ROT = [-1.2, 0.9, 1.4, -0.7, 1.1, -1];
 const TAPE_ROT = [-3, 2, -2, 3, -1, 2];
+
+/** ألوان دواير السن (بتتكرر) */
+const WIZ_AGE_COLORS = ["#FFB9A0", "#FEAF00", "#FF6700", "#8FD1C9"];
 
 /** خط متموج ناعم ياخد عرض العنوان كله */
 const WAVE = `M0 6 Q5 0 10 6 ${Array.from({ length: 49 }, (_, i) => `T${(i + 2) * 10} 6`).join(" ")}`;
@@ -156,9 +168,6 @@ function getLanguageLabel(lt: LanguageType | string | undefined, locale: string)
 
 // ─── Selection wizard (مودال الخطوتين: مسار ← سن) ─────────────────────────────
 
-/** ألوان دواير السن (بتتكرر) */
-const WIZ_AGE_COLORS = ["#FFB9A0", "#FEAF00", "#FF6700", "#8FD1C9"];
-
 /** شرطتين الخطوات: الغامقة = الخطوة الحالية/اللي عدّت */
 function StepDashes({ step }: { step: 1 | 2 }) {
   return (
@@ -182,6 +191,7 @@ interface WizardProps {
   folders: CurriculumCategory[];
   folderStageCount: (folderId: string) => number;
   draftFolder: CurriculumCategory | null;
+  /** الفئات العمرية الموجودة فعلاً في المسار المختار بس */
   ageOptions: AgeOption[];
   onPickFolder: (f: CurriculumCategory) => void;
   onPickAge: (a: AgeCategory) => void;
@@ -236,7 +246,7 @@ function SelectionWizard({
   return (
     <div
       dir={isAr ? "rtl" : "ltr"}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/75 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/80 p-3 sm:p-5"
       onClick={onClose}
     >
       {/* ═════════ STEP 1: اختار المسار ═════════ */}
@@ -251,14 +261,17 @@ function SelectionWizard({
           {closeBtn("start-3 top-3 md:hidden")}
 
           {/* اللوحة البرتقالي */}
-          <div className="relative flex shrink-0 flex-col bg-[#FF6700] p-6 text-[#00303A] md:w-[36.7%] md:p-9">
+          <div className="relative flex shrink-0 flex-col bg-[#FF6700] p-5 text-[#00303A] sm:p-6 md:w-[36.7%] md:p-9">
             <div className="flex">
               <StepDashes step={1} />
             </div>
-            <h2 className="mt-5 text-3xl font-black leading-tight md:mt-8 md:text-4xl">
+            <h2
+              style={WIZARD_HEADING}
+              className="mt-4 text-2xl font-black leading-tight sm:text-3xl md:mt-8 md:text-4xl"
+            >
               {tr("اختار المسار", "Choose a track")}
             </h2>
-            <p className="mt-2 text-sm font-semibold">
+            <p className="mt-2 text-sm font-semibold text-[#00303A]">
               {tr("اختار التخصص اللي ابنك هيبدأ بيه.", "Pick the specialty your child will start with.")}
             </p>
             <span
@@ -291,17 +304,17 @@ function SelectionWizard({
                           onStep(2);
                         }}
                         aria-pressed={selected}
-                        className={`group flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-start transition ${
+                        className={`group flex w-full items-center gap-3 rounded-2xl px-4 py-4 text-start transition sm:gap-4 sm:px-5 ${
                           selected ? "bg-[#FEAF00]" : "bg-white hover:bg-[#FEAF00]/50"
                         }`}
                       >
-                        <span dir="ltr" className="w-9 shrink-0 text-2xl font-black tabular-nums text-[#C2410C]">
+                        <span dir="ltr" className="w-8 shrink-0 text-xl font-black tabular-nums text-[#C2410C] sm:w-9 sm:text-2xl">
                           {String(i + 1).padStart(2, "0")}
                         </span>
-                        <span className={`min-w-0 flex-1 truncate text-lg font-black sm:text-xl ${W_INK}`}>
+                        <span className={`min-w-0 flex-1 truncate text-base font-black sm:text-xl ${W_INK}`}>
                           {f.name}
                         </span>
-                        <span className={`shrink-0 text-xs font-extrabold ${W_MUTED}`}>
+                        <span className={`hidden shrink-0 text-xs font-extrabold min-[420px]:block ${W_MUTED}`}>
                           {count} {tr("مراحل", "stages")}
                         </span>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00303A] text-white transition-transform group-hover:scale-110">
@@ -332,7 +345,7 @@ function SelectionWizard({
           <div className="flex justify-center">
             <StepDashes step={2} />
           </div>
-          <h2 className={`mt-5 text-3xl font-black sm:text-4xl ${W_INK}`}>
+          <h2 style={WIZARD_HEADING} className="mt-5 text-3xl font-black sm:text-4xl">
             {tr("عمر الطالب كام؟", "How old is the student?")}
           </h2>
           <p className={`mt-2 text-sm font-semibold ${W_MUTED}`}>
@@ -340,56 +353,51 @@ function SelectionWizard({
           </p>
 
           <div
-            className={`mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-extrabold ${W_INK}`}
+            className={`mt-5 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-extrabold ${W_INK}`}
           >
-            <span>
+            <span className="min-w-0 truncate">
               {tr("المسار:", "Track:")} {draftFolder.name}
             </span>
             <button
               type="button"
               onClick={() => onStep(1)}
-              className={`${W_ORANGE} font-black underline underline-offset-2`}
+              className={`${W_ORANGE} shrink-0 font-black underline underline-offset-2`}
             >
               {tr("غيّر", "Change")}
             </button>
           </div>
 
-          <ul className="mt-9 flex flex-wrap items-end justify-center gap-x-6 gap-y-8 sm:gap-x-9">
-            {ageOptions.map(({ age, count }, i) => {
-              const disabled = count === 0;
-              const size = sizeOf(i);
-              const { num } = splitAge(getAgeDisplay(age.age_range, locale));
-              const label = isAr ? age.name_ar : age.name_en;
-              return (
-                <li key={age._id} className="flex flex-col items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onPickAge(age)}
-                    title={disabled ? tr("مش متاح في المسار ده دلوقتي.", "Not available in this track yet.") : label}
-                    className={`flex aspect-square items-center justify-center rounded-full font-black text-[#00303A] transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#00303A] ${
-                      disabled ? "cursor-not-allowed opacity-40" : "hover:scale-105 active:scale-95"
-                    }`}
-                    style={{
-                      width: `min(${size}px, 40vw)`,
-                      fontSize: `min(${Math.round(size * 0.2)}px, 7.5vw)`,
-                      backgroundColor: disabled ? "rgba(0,48,58,0.12)" : WIZ_AGE_COLORS[i % WIZ_AGE_COLORS.length],
-                    }}
-                  >
-                    <AgeNum value={num} />
-                  </button>
-                  <span className={`max-w-[150px] text-sm font-black leading-snug ${W_INK}`}>
-                    {label}
-                    {disabled && (
-                      <span className={`mt-0.5 block text-xs font-semibold ${W_MUTED}`}>
-                        {tr("مش متاح دلوقتي", "Not available yet")}
-                      </span>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          {ageOptions.length === 0 ? (
+            <p className={`mt-10 text-base font-extrabold ${W_INK}`}>
+              {tr("مفيش فئات عمرية متاحة في المسار ده دلوقتي.", "No age groups are available in this track yet.")}
+            </p>
+          ) : (
+            <ul className="mt-9 flex flex-wrap items-end justify-center gap-x-6 gap-y-8 sm:gap-x-9">
+              {ageOptions.map(({ age }, i) => {
+                const size = sizeOf(i);
+                const { num } = parseAge(getAgeDisplay(age.age_range, locale), isAr);
+                const label = isAr ? age.name_ar : age.name_en;
+                return (
+                  <li key={age._id} className="flex flex-col items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onPickAge(age)}
+                      title={label}
+                      className="flex aspect-square items-center justify-center rounded-full font-black text-[#00303A] transition hover:scale-105 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#00303A] active:scale-95"
+                      style={{
+                        width: `min(${size}px, 40vw)`,
+                        fontSize: `min(${Math.round(size * 0.2)}px, 7.5vw)`,
+                        backgroundColor: WIZ_AGE_COLORS[i % WIZ_AGE_COLORS.length],
+                      }}
+                    >
+                      <AgeNum value={num} />
+                    </button>
+                    <span className={`max-w-[150px] text-sm font-black leading-snug ${W_INK}`}>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
     </div>
@@ -402,22 +410,23 @@ function FilterChips({
   variant,
   isAr,
   trackName,
-  ageLabel,
+  ageNum,
+  ageUnit,
   onTrack,
   onAge,
 }: {
   variant: CurriculumVariant;
   isAr: boolean;
   trackName: string;
-  ageLabel: string;
+  ageNum: string;
+  ageUnit: string;
   onTrack: () => void;
   onAge: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
-  const { num, unit } = splitAge(ageLabel);
 
   const base =
-    "inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-black transition hover:-translate-y-0.5";
+    "inline-flex max-w-full items-center gap-1.5 px-4 py-2 text-[13px] font-black transition hover:-translate-y-0.5 sm:px-5 sm:py-2.5 sm:text-sm";
   const trackCls =
     variant === "polaroid"
       ? "-rotate-1 rounded-sm bg-white text-[#00303A] shadow-md dark:bg-darklight dark:text-white"
@@ -432,21 +441,21 @@ function FilterChips({
         : "rounded-full bg-[#FEAF00] text-[#00303A]";
 
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap gap-2.5 sm:gap-3">
       <button type="button" onClick={onTrack} className={`${base} ${trackCls}`}>
-        <span>
+        <span className="min-w-0 truncate">
           {tr("المسار:", "Track:")} {trackName}
         </span>
         <span aria-hidden>·</span>
-        <span className="underline underline-offset-2">{tr("غيّر", "Change")}</span>
+        <span className="shrink-0 underline underline-offset-2">{tr("غيّر", "Change")}</span>
       </button>
       <button type="button" onClick={onAge} className={`${base} ${ageCls}`}>
         <span>
-          {tr("السن:", "Age:")} <AgeNum value={num} />
-          {unit ? ` ${unit}` : ""}
+          {tr("السن:", "Age:")} <AgeNum value={ageNum} />
+          {ageUnit ? ` ${ageUnit}` : ""}
         </span>
         <span aria-hidden>·</span>
-        <span className="underline underline-offset-2">{tr("غيّر", "Change")}</span>
+        <span className="shrink-0 underline underline-offset-2">{tr("غيّر", "Change")}</span>
       </button>
     </div>
   );
@@ -489,7 +498,7 @@ const CurriculumTimeline = ({
     if (initialData) return;
     let active = true;
     setLoading(true);
-    fetch("/api/curriculum/all", { cache: "no-store" })
+    fetch("/api/curriculum/all")
       .then((r) => r.json())
       .then((json) => {
         if (!active || !json.success) return;
@@ -509,59 +518,52 @@ const CurriculumTimeline = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialData]);
 
-  const folders = useMemo(() => {
+  // ─── فهرسة المراحل حسب المسار مرة واحدة (بدل الفلترة مع كل رندر) ───
+  const stagesByFolder = useMemo(() => {
     const validIds = new Set(categories.map((c) => String(c._id)));
-    const uncategorized = stages.filter((st) => {
+    const map = new Map<string, CurriculumStage[]>();
+    for (const st of stages) {
       const cid = extractId(st.category_id);
-      return !cid || !validIds.has(String(cid));
-    });
+      const key = cid && validIds.has(String(cid)) ? String(cid) : GENERAL_FOLDER_ID;
+      const bucket = map.get(key);
+      if (bucket) bucket.push(st);
+      else map.set(key, [st]);
+    }
+    return map;
+  }, [stages, categories]);
 
-    const list: CurriculumCategory[] = [...categories];
-    if (uncategorized.length > 0) {
+  const getFolderStages = useCallback(
+    (folderId: string) => stagesByFolder.get(folderId) ?? NO_STAGES,
+    [stagesByFolder],
+  );
+
+  // المسارات اللي فيها مراحل بس (مفيش داعي نعرض مسار فاضي)
+  const folders = useMemo(() => {
+    const list: CurriculumCategory[] = categories.filter(
+      (c) => (stagesByFolder.get(String(c._id))?.length ?? 0) > 0,
+    );
+    if ((stagesByFolder.get(GENERAL_FOLDER_ID)?.length ?? 0) > 0) {
       list.push({
         _id: GENERAL_FOLDER_ID,
-        name: tr("مسارات متنوعة", "General Tracks"),
+        name: isAr ? "مسارات متنوعة" : "General Tracks",
         slug: "general",
         order: 999,
       });
     }
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categories, stages, isAr]);
-
-  const getFolderStages = useCallback(
-    (folderId: string) => {
-      const validIds = new Set(categories.map((c) => String(c._id)));
-      if (folderId === GENERAL_FOLDER_ID) {
-        return stages.filter((st) => {
-          const cid = extractId(st.category_id);
-          return !cid || !validIds.has(String(cid));
-        });
-      }
-      return stages.filter((st) => String(extractId(st.category_id)) === String(folderId));
-    },
-    [stages, categories],
-  );
-
-  /** الفئات العمرية + عدد المراحل المتاحة لكل فئة جوه مسار معين */
-  const getAgeOptions = useCallback(
-    (folder: CurriculumCategory | null): AgeOption[] => {
-      if (!folder) return [];
-      const fs = getFolderStages(folder._id);
-      return ageCategories.map((age) => ({
-        age,
-        count: fs.filter((st) => stageMatchesAge(st, age)).length,
-      }));
-    },
-    [ageCategories, getFolderStages],
-  );
+  }, [categories, stagesByFolder, isAr]);
 
   // ─── Wizard (الافتراضي: أول مسار) ───
   const effDraftFolder = draftFolder ?? folders[0] ?? null;
-  const draftAgeOptions = useMemo(
-    () => getAgeOptions(effDraftFolder),
-    [getAgeOptions, effDraftFolder],
-  );
+
+  /** الفئات العمرية الموجودة فعلاً جوه المسار المختار بس */
+  const draftAgeOptions = useMemo<AgeOption[]>(() => {
+    if (!effDraftFolder) return [];
+    const fs = getFolderStages(effDraftFolder._id);
+    return ageCategories
+      .map((age) => ({ age, count: fs.filter((st) => stageMatchesAge(st, age)).length }))
+      .filter((o) => o.count > 0);
+  }, [effDraftFolder, ageCategories, getFolderStages]);
 
   const openWizard = (step: 1 | 2) => {
     setDraftFolder(selectedFolder);
@@ -569,7 +571,7 @@ const CurriculumTimeline = ({
     setWizardOpen(true);
   };
 
-  // اختيار السن بيأكّد كل حاجة على طول (من غير زرار تأكيد)
+  // اختيار السن بيأكّد كل حاجة على طول
   const pickAge = (age: AgeCategory) => {
     if (!effDraftFolder) return;
     setSelectedFolder(effDraftFolder);
@@ -624,9 +626,11 @@ const CurriculumTimeline = ({
 
   const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
 
+  const sectionPad = "pb-12 pt-4 sm:pb-16 sm:pt-6";
+
   if (loading) {
     return (
-      <section className={`py-14 ${SECTION_BG[variant]}`}>
+      <section className={`${sectionPad} ${SECTION_BG[variant]}`}>
         <div className="container mx-auto max-w-6xl animate-pulse space-y-6 px-4">
           <div className="h-10 w-2/3 rounded-full bg-black/10 dark:bg-darklight" />
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -641,7 +645,9 @@ const CurriculumTimeline = ({
 
   const ageLabel = selectedAge ? getAgeDisplay(selectedAge.age_range, locale) : "";
   const hasSelection = !!selectedFolder && !!selectedAge;
-  const { num: ageNum, unit: ageUnit } = splitAge(ageLabel);
+  const { num: ageNum, unit: ageUnit } = parseAge(ageLabel, isAr);
+  // صيغة موحّدة بتتبعت للمودال ("11–12 years" / "9–12 سنة")
+  const ageLabelNorm = ageNum ? `${ageNum}${ageUnit ? ` ${ageUnit}` : ""}` : "";
   const trackName = selectedFolder?.name ?? "";
   const n = orderedStages.length;
 
@@ -654,31 +660,34 @@ const CurriculumTimeline = ({
       key={stage._id || idx}
       type="button"
       onClick={() => setSelectedStage({ stage, index: idx })}
-      className="group relative flex min-h-[200px] overflow-hidden rounded-3xl bg-white text-start shadow-[0_6px_0_0_#D3D0C6] transition duration-150 hover:-translate-y-1 active:translate-y-0.5 active:shadow-[0_2px_0_0_#D3D0C6] dark:bg-darklight dark:shadow-[0_6px_0_0_#05080d]"
+      onMouseEnter={preloadStageModal}
+      onFocus={preloadStageModal}
+      onTouchStart={preloadStageModal}
+      className="group relative flex min-h-[190px] overflow-hidden rounded-3xl bg-white text-start shadow-[0_6px_0_0_#D3D0C6] transition duration-150 hover:-translate-y-1 active:translate-y-0.5 active:shadow-[0_2px_0_0_#D3D0C6] sm:min-h-[200px] dark:bg-darklight dark:shadow-[0_6px_0_0_#05080d]"
     >
       {/* البلاطة الملونة */}
       <div
         dir="ltr"
-        className="flex w-[30%] max-w-[170px] shrink-0 items-center justify-center text-4xl font-black text-[#00303A] sm:text-5xl"
+        className="flex w-[24%] max-w-[170px] shrink-0 items-center justify-center text-3xl font-black text-[#00303A] sm:w-[30%] sm:text-5xl"
         style={{ backgroundColor: TILE_COLORS[idx % TILE_COLORS.length] }}
       >
         {STAGE_GLYPHS[idx % STAGE_GLYPHS.length]}
       </div>
 
       {/* المحتوى */}
-      <div className="flex min-w-0 flex-1 flex-col p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <span className={`text-xs font-black ${ORANGE_TXT}`}>{tr("تذكرة رحلة", "Journey ticket")}</span>
-        <h3 className={`mt-1 text-xl font-black leading-snug sm:text-2xl ${INK}`}>
+        <h3 className={`mt-1 text-lg font-black leading-snug sm:text-2xl ${INK}`}>
           {isAr ? stage.title_ar : stage.title_en}
         </h3>
-        <p className={`mt-1.5 line-clamp-2 text-sm font-medium leading-relaxed ${MUTED}`}>
+        <p className={`mt-1.5 line-clamp-2 text-[13px] font-medium leading-relaxed sm:text-sm ${MUTED}`}>
           {isAr ? stage.description_ar : stage.description_en}
         </p>
-        <span className={`mt-auto pt-3 text-[13px] font-black ${INK}`}>{metaOf(stage)}</span>
+        <span className={`mt-auto pt-3 text-xs font-black sm:text-[13px] ${INK}`}>{metaOf(stage)}</span>
       </div>
 
       {/* الكعب (stub) */}
-      <div className="relative flex w-[130px] shrink-0 flex-col items-center justify-between border-s-2 border-dashed border-[#B5B9B8] px-2 py-5 dark:border-white/20">
+      <div className="relative flex w-[84px] shrink-0 flex-col items-center justify-between border-s-2 border-dashed border-[#B5B9B8] px-2 py-4 sm:w-[130px] sm:py-5 dark:border-white/20">
         <span
           aria-hidden
           className="absolute -top-3 start-0 h-6 w-6 rounded-full bg-[#FBF3E1] ltr:-translate-x-1/2 rtl:translate-x-1/2 dark:bg-darkmode"
@@ -689,12 +698,12 @@ const CurriculumTimeline = ({
         />
         <div className="text-center">
           <div className={`text-xs font-black ${MUTED}`}>{tr("السن", "Age")}</div>
-          <div className={`mt-1 text-[30px] font-black leading-none ${INK}`}>
+          <div className={`mt-1 whitespace-nowrap text-2xl font-black leading-none sm:text-[30px] ${INK}`}>
             <AgeNum value={ageNum} />
           </div>
         </div>
-        <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#FF6700] text-[#00303A] transition-transform group-hover:scale-110">
-          <ForwardArrow className="h-5 w-5" strokeWidth={3} />
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A] transition-transform group-hover:scale-110 sm:h-[42px] sm:w-[42px]">
+          <ForwardArrow className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={3} />
         </span>
       </div>
     </button>
@@ -706,6 +715,9 @@ const CurriculumTimeline = ({
       key={stage._id || idx}
       type="button"
       onClick={() => setSelectedStage({ stage, index: idx })}
+      onMouseEnter={preloadStageModal}
+      onFocus={preloadStageModal}
+      onTouchStart={preloadStageModal}
       style={
         { ["--rot" as string]: `${POLAROID_ROT[idx % POLAROID_ROT.length]}deg` } as React.CSSProperties
       }
@@ -735,7 +747,7 @@ const CurriculumTimeline = ({
         <span className="text-[17px] font-black leading-none">
           <AgeNum value={ageNum} />
         </span>
-        <span className="text-xs font-black leading-tight">{ageUnit || tr("سنة", "yrs")}</span>
+        <span className="text-xs font-black leading-tight">{ageUnit}</span>
       </span>
 
       <div className="px-2 pb-1 pt-2">
@@ -767,6 +779,9 @@ const CurriculumTimeline = ({
         key={stage._id || idx}
         type="button"
         onClick={() => setSelectedStage({ stage, index: idx })}
+        onMouseEnter={preloadStageModal}
+        onFocus={preloadStageModal}
+        onTouchStart={preloadStageModal}
         className={`group relative flex min-h-[250px] flex-col overflow-hidden rounded-[28px] p-6 text-start transition duration-200 hover:-translate-y-1 hover:shadow-xl dark:hover:shadow-black/40 ${
           BENTO_TILES[slot]
         } ${small ? BENTO_SPAN[slot] : "md:col-span-6"}`}
@@ -819,13 +834,13 @@ const CurriculumTimeline = ({
     <section
       dir={isAr ? "rtl" : "ltr"}
       style={variant === "polaroid" ? GRID_PAPER : undefined}
-      className={`min-h-[75vh] py-10 sm:py-14 ${SECTION_BG[variant]}`}
+      className={`min-h-[60vh] ${sectionPad} ${SECTION_BG[variant]}`}
     >
       <div className="container mx-auto max-w-6xl px-4">
         {/* Header */}
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h2 className={`text-4xl font-black leading-tight md:text-5xl ${INK}`}>
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-6">
+          <div className="min-w-0">
+            <h2 className={`text-3xl font-black leading-tight sm:text-4xl md:text-5xl ${INK}`}>
               {variant === "tickets"
                 ? tr("اختار تذكرتك للرحلة", "Pick your journey ticket")
                 : hasSelection
@@ -865,7 +880,8 @@ const CurriculumTimeline = ({
               variant={variant}
               isAr={isAr}
               trackName={trackName}
-              ageLabel={ageLabel}
+              ageNum={ageNum}
+              ageUnit={ageUnit}
               onTrack={() => openWizard(1)}
               onAge={() => openWizard(2)}
             />
@@ -900,7 +916,7 @@ const CurriculumTimeline = ({
 
         {/* Cards */}
         {hasSelection && n > 0 && (
-          <div className={`mt-10 ${gridCls}`}>{orderedStages.map((st, i) => renderCard(st, i))}</div>
+          <div className={`mt-8 sm:mt-10 ${gridCls}`}>{orderedStages.map((st, i) => renderCard(st, i))}</div>
         )}
       </div>
 
@@ -925,7 +941,7 @@ const CurriculumTimeline = ({
           stage={selectedStage.stage}
           index={selectedStage.index}
           trackName={trackName}
-          ageLabel={ageLabel}
+          ageLabel={ageLabelNorm}
           onClose={() => setSelectedStage(null)}
           onEnroll={handleEnroll}
           t={t}
