@@ -1,6 +1,6 @@
 'use client';
 import { memo, useCallback, useEffect, useRef } from 'react';
-import { X, Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 
@@ -73,7 +73,7 @@ export function AgeNum({ value }: { value: string }) {
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 const StageModal = memo(
-  ({ stage, index, trackName, ageLabel, onClose, onEnroll, t, locale }: StageModalProps) => {
+  ({ stage, index, ageLabel, onClose, onEnroll, t, locale }: StageModalProps) => {
     const modalRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const isAr = locale === 'ar';
@@ -166,19 +166,20 @@ const StageModal = memo(
           className="relative flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-y-auto rounded-[28px] bg-[#FFF3E0] shadow-2xl dark:bg-[#0d1d24] md:min-h-[520px] md:flex-row md:overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Visual side */}
+          {/* ═════════ Visual side ═════════ */}
           <div
             dir="ltr"
-            className="relative flex h-64 shrink-0 flex-col justify-between overflow-hidden p-6 md:h-auto md:w-[36%] md:p-8"
+            className="relative flex h-64 shrink-0 flex-col justify-between overflow-hidden p-7 md:h-auto md:w-[36.7%]"
             style={{ backgroundColor: tile, color: INK }}
           >
+            {/* الدايرة الكبيرة (بتدخل جوه البانل من فوق الشمال) */}
             <span
               aria-hidden
-              className="pointer-events-none absolute -left-14 -top-16 h-[300px] w-[300px] rounded-full bg-white/30"
+              className="pointer-events-none absolute -left-[90px] -top-[70px] h-[300px] w-[300px] rounded-full bg-white/30"
             />
             <span
               aria-hidden
-              className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-8xl"
+              className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-[88px]"
             >
               {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
             </span>
@@ -188,45 +189,35 @@ const StageModal = memo(
                 <AgeNum value={ageNum} />
                 {ageUnit && <span className="ms-1">{ageUnit}</span>}
               </span>
-              <h3 className="mt-3 text-3xl font-black leading-tight md:text-[34px]">
+              <h3 className="mt-3 text-3xl font-black leading-tight md:text-[32px]">
                 {isAr ? stage.title_ar : stage.title_en}
               </h3>
-              {trackName && <p className="mt-1 text-sm font-bold opacity-70">{trackName}</p>}
             </div>
           </div>
 
-          {/* Content side */}
-          <div className="relative flex flex-1 flex-col p-6 text-[#00303A] dark:text-white sm:p-9">
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label={tr('إغلاق', 'Close')}
-              className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#00303A] transition hover:bg-white dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <p className="mt-6 text-[15px] leading-loose text-[#00303A]/70 dark:text-darkmuted md:mt-2">
+          {/* ═════════ Content side ═════════ */}
+          <div className="relative flex flex-1 flex-col p-6 text-[#00303A] dark:text-white sm:px-9 sm:pb-9 sm:pt-10">
+            <p className="text-[15px] leading-7 text-[#00303A]/70 dark:text-darkmuted">
               {isAr ? stage.description_ar : stage.description_en}
             </p>
 
             <h4 className="mb-3 mt-6 text-xl font-black">{tr('هيتعلم إيه؟', 'What will they learn?')}</h4>
-            <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {outcomes.map((o, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm font-extrabold">
-                  <Check className="h-4 w-4 shrink-0 text-[#FF6700]" strokeWidth={3.5} />
+                  <Check className="h-4 w-4 shrink-0 text-[#00303A] dark:text-white" strokeWidth={3} />
                   <span>{o}</span>
                 </li>
               ))}
             </ul>
 
-            <dl className="mt-6 grid grid-cols-3 gap-3">
+            <dl className="mt-5 grid grid-cols-3 gap-3">
               {stats.map((s, i) => (
                 <div
                   key={i}
-                  className="rounded-2xl bg-white px-2 py-3.5 text-center dark:bg-white/10"
+                  className="rounded-2xl bg-white px-2 py-4 text-center dark:bg-white/10"
                 >
-                  <dd className="text-xl font-black tabular-nums sm:text-2xl">{s.value}</dd>
+                  <dd className="text-xl font-black tabular-nums sm:text-[22px]">{s.value}</dd>
                   <dt className="mt-0.5 text-xs font-extrabold text-[#00303A]/65 dark:text-darkmuted">
                     {s.label}
                   </dt>
@@ -238,7 +229,7 @@ const StageModal = memo(
               <button
                 type="button"
                 onClick={() => onEnroll(stage)}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#FF6700] px-6 py-4 text-lg font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.99]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#FF6700] px-6 py-[18px] text-lg font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.99]"
               >
                 {t('curriculum.enrollNow') || tr('اشترك الآن', 'Enroll now')}
                 <ForwardArrow className="h-5 w-5" strokeWidth={3} />

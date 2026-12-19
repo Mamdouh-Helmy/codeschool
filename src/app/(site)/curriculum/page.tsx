@@ -32,12 +32,12 @@ async function getInitialCurriculumData() {
     const [stages, categories, ageCategories] = await Promise.all([
       CurriculumStage.find({})
         .select(
-          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url",
+          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url outcomes_en outcomes_ar",
         )
         .sort({ order_index: 1 })
         .lean(),
       CurriculumCategory.find({})
-        .select("name slug cover_image color order")
+        .select("name slug description cover_image color order")
         .sort({ order: 1, createdAt: 1 })
         .lean(),
       AgeCategory.find({ is_active: true })

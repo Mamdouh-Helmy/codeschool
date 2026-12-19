@@ -100,7 +100,8 @@ const BENTO_SPAN = [
 const POLAROID_ROT = [-1.2, 0.9, 1.4, -0.7, 1.1, -1];
 const TAPE_ROT = [-3, 2, -2, 3, -1, 2];
 
-const WAVE = `M0 6 Q5 0 10 6 ${Array.from({ length: 19 }, (_, i) => `T${(i + 2) * 10} 6`).join(" ")}`;
+/** خط متموج ناعم ياخد عرض العنوان كله */
+const WAVE = `M0 6 Q5 0 10 6 ${Array.from({ length: 49 }, (_, i) => `T${(i + 2) * 10} 6`).join(" ")}`;
 
 // ─── Pure Helpers ─────────────────────────────────────────────────────────────
 
@@ -647,6 +648,7 @@ const CurriculumTimeline = ({
       onClick={() => setSelectedStage({ stage, index: idx })}
       className="group relative flex min-h-[200px] overflow-hidden rounded-3xl bg-white text-start shadow-[0_6px_0_0_#D3D0C6] transition duration-150 hover:-translate-y-1 active:translate-y-0.5 active:shadow-[0_2px_0_0_#D3D0C6] dark:bg-darklight dark:shadow-[0_6px_0_0_#05080d]"
     >
+      {/* البلاطة الملونة */}
       <div
         dir="ltr"
         className="flex w-[30%] max-w-[170px] shrink-0 items-center justify-center text-4xl font-black text-[#00303A] sm:text-5xl"
@@ -655,6 +657,7 @@ const CurriculumTimeline = ({
         {STAGE_GLYPHS[idx % STAGE_GLYPHS.length]}
       </div>
 
+      {/* المحتوى */}
       <div className="flex min-w-0 flex-1 flex-col p-5">
         <span className={`text-xs font-black ${ORANGE_TXT}`}>{tr("تذكرة رحلة", "Journey ticket")}</span>
         <h3 className={`mt-1 text-xl font-black leading-snug sm:text-2xl ${INK}`}>
@@ -666,7 +669,8 @@ const CurriculumTimeline = ({
         <span className={`mt-auto pt-3 text-[13px] font-black ${INK}`}>{metaOf(stage)}</span>
       </div>
 
-      <div className="relative flex w-[104px] shrink-0 flex-col items-center justify-between border-s-2 border-dashed border-[#B5B9B8] px-2 py-5 dark:border-white/20">
+      {/* الكعب (stub) */}
+      <div className="relative flex w-[130px] shrink-0 flex-col items-center justify-between border-s-2 border-dashed border-[#B5B9B8] px-2 py-5 dark:border-white/20">
         <span
           aria-hidden
           className="absolute -top-3 start-0 h-6 w-6 rounded-full bg-[#FBF3E1] ltr:-translate-x-1/2 rtl:translate-x-1/2 dark:bg-darkmode"
@@ -677,11 +681,11 @@ const CurriculumTimeline = ({
         />
         <div className="text-center">
           <div className={`text-xs font-black ${MUTED}`}>{tr("السن", "Age")}</div>
-          <div className={`mt-1 text-2xl font-black leading-none ${INK}`}>
+          <div className={`mt-1 text-[30px] font-black leading-none ${INK}`}>
             <AgeNum value={ageNum} />
           </div>
         </div>
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A] transition-transform group-hover:scale-110">
+        <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#FF6700] text-[#00303A] transition-transform group-hover:scale-110">
           <ForwardArrow className="h-5 w-5" strokeWidth={3} />
         </span>
       </div>
@@ -694,15 +698,19 @@ const CurriculumTimeline = ({
       key={stage._id || idx}
       type="button"
       onClick={() => setSelectedStage({ stage, index: idx })}
-      style={{ transform: `rotate(${POLAROID_ROT[idx % POLAROID_ROT.length]}deg)` }}
-      className="group relative flex flex-col rounded-[3px] bg-white p-3.5 text-start shadow-[0_10px_24px_-8px_rgba(0,48,58,0.35)] transition duration-200 hover:!rotate-0 hover:-translate-y-1.5 dark:bg-darklight dark:shadow-black/50"
+      style={
+        { ["--rot" as string]: `${POLAROID_ROT[idx % POLAROID_ROT.length]}deg` } as React.CSSProperties
+      }
+      className="group relative flex flex-col rounded-[3px] bg-white p-3.5 text-start shadow-[0_10px_24px_-8px_rgba(0,48,58,0.35)] transition-transform duration-200 [transform:rotate(var(--rot))] hover:[transform:rotate(0deg)_translateY(-6px)] dark:bg-darklight dark:shadow-black/50"
     >
+      {/* الشريط اللاصق */}
       <span
         aria-hidden
         style={{ transform: `translateX(-50%) rotate(${TAPE_ROT[idx % TAPE_ROT.length]}deg)` }}
         className="absolute -top-3.5 left-1/2 h-7 w-24 bg-[#FEAF00]/75"
       />
 
+      {/* الصورة */}
       <div
         dir="ltr"
         className="relative flex h-[190px] items-center justify-center text-6xl font-black text-[#00303A]"
@@ -714,8 +722,9 @@ const CurriculumTimeline = ({
         {STAGE_GLYPHS[idx % STAGE_GLYPHS.length]}
       </div>
 
-      <span className="relative z-10 -mt-7 ms-3 flex h-[70px] w-[70px] -rotate-6 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#C2410C] bg-white text-center text-[#C2410C] dark:bg-darklight dark:border-[#FB923C] dark:text-[#FB923C]">
-        <span className="text-base font-black leading-none">
+      {/* الختم (دايماً على الشمال الفعلي) */}
+      <span className="relative z-10 -mt-7 ml-3 mr-auto flex h-[70px] w-[70px] -rotate-6 flex-col items-center justify-center rounded-full border-2 border-dashed border-[#C2410C] bg-white text-center text-[#C2410C] dark:border-[#FB923C] dark:bg-darklight dark:text-[#FB923C]">
+        <span className="text-[17px] font-black leading-none">
           <AgeNum value={ageNum} />
         </span>
         <span className="text-xs font-black leading-tight">{ageUnit || tr("سنة", "yrs")}</span>
@@ -756,11 +765,11 @@ const CurriculumTimeline = ({
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute -left-8 -top-8 h-[120px] w-[120px] rounded-full bg-white/30"
+          className="pointer-events-none absolute -left-[60px] -top-[60px] h-[180px] w-[180px] rounded-full bg-white/30"
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute left-14 top-12 h-16 w-16 rotate-12 rounded-2xl bg-black/10"
+          className="pointer-events-none absolute left-14 top-16 h-[78px] w-[78px] rotate-12 rounded-[22px] bg-black/10"
         />
 
         <div className="relative flex items-start justify-between" dir="ltr">
@@ -774,7 +783,7 @@ const CurriculumTimeline = ({
         </div>
 
         <div className="relative mt-auto pt-8">
-          <h3 className={`font-black leading-tight ${hero ? "text-4xl md:text-5xl" : "text-2xl"}`}>
+          <h3 className={`font-black leading-tight ${hero ? "text-4xl md:text-[34px]" : "text-2xl"}`}>
             {isAr ? stage.title_ar : stage.title_en}
           </h3>
           <p className={`mt-2 line-clamp-2 text-sm font-medium leading-relaxed opacity-75 ${hero ? "md:text-base" : ""}`}>
@@ -791,7 +800,7 @@ const CurriculumTimeline = ({
 
   const gridCls =
     variant === "tickets"
-      ? "grid grid-cols-1 gap-x-6 gap-y-8 lg:grid-cols-2"
+      ? "grid grid-cols-1 gap-x-8 gap-y-7 lg:grid-cols-2"
       : variant === "polaroid"
         ? "grid grid-cols-1 gap-x-8 gap-y-12 pt-4 sm:grid-cols-2 lg:grid-cols-3"
         : "grid grid-cols-1 gap-5 md:auto-rows-[minmax(250px,auto)] md:grid-flow-dense md:grid-cols-12";
@@ -818,9 +827,9 @@ const CurriculumTimeline = ({
             {variant === "polaroid" && (
               <svg
                 aria-hidden
-                viewBox="0 0 200 12"
+                viewBox="0 0 500 12"
                 preserveAspectRatio="none"
-                className="mt-1 h-3 w-full max-w-[420px]"
+                className="mt-1 h-3 w-full"
               >
                 <path d={WAVE} fill="none" stroke="#FF6700" strokeWidth="2.5" strokeLinecap="round" />
               </svg>
