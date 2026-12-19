@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { ArrowLeft, ArrowRight, Check, FolderOpen, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, FolderOpen, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useLocale } from "@/app/context/LocaleContext";
@@ -12,7 +12,6 @@ import StageModal, {
   STAGE_GLYPHS,
   TILE_COLORS,
   splitAge,
-  cldUrl,
 } from "./StageModal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -61,9 +60,15 @@ const GENERAL_FOLDER_ID = "__general__";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
+// ألوان الصفحة نفسها (بتتغير مع الدارك مود)
 const INK = "text-[#00303A] dark:text-white";
 const MUTED = "text-[#00303A]/65 dark:text-darkmuted";
 const ORANGE_TXT = "text-[#C2410C] dark:text-[#FB923C]";
+
+// ألوان البوب أب: دايماً كريمي زي تصميم StageModal (من غير دارك)
+const W_INK = "text-[#00303A]";
+const W_MUTED = "text-[#00303A]/65";
+const W_ORANGE = "text-[#C2410C]";
 
 const BTN =
   "inline-flex items-center justify-center gap-2 rounded-full bg-[#FF6700] px-8 py-3 text-sm font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
@@ -78,6 +83,12 @@ const GRID_PAPER: React.CSSProperties = {
   backgroundImage:
     "linear-gradient(rgba(0,48,58,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(0,48,58,.07) 1px, transparent 1px)",
   backgroundSize: "26px 26px",
+};
+
+/** سكرول بار رفيع وبلون هادي جوه البوب أب (بدل السكرول الافتراضي الرخم) */
+const WIZARD_SCROLL: React.CSSProperties = {
+  scrollbarWidth: "thin",
+  scrollbarColor: "rgba(0,48,58,.28) transparent",
 };
 
 const BENTO_TILES = [
@@ -143,56 +154,26 @@ function getLanguageLabel(lt: LanguageType | string | undefined, locale: string)
   return lt;
 }
 
-// ─── Folder thumbnail (صورة المسار من الباك: cover_image) ─────────────────────
+// ─── Selection wizard (مودال الخطوتين: مسار ← سن) ─────────────────────────────
 
-function FolderThumb({
-  folder,
-  index,
-  size = 60,
-  selected = false,
-}: {
-  folder: CurriculumCategory;
-  index: number;
-  size?: number;
-  selected?: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  const src = folder.cover_image && !failed ? cldUrl(folder.cover_image, size * 3) : "";
-  const radius = size < 40 ? "rounded-lg" : "rounded-2xl";
+/** ألوان دواير السن (بتتكرر) */
+const WIZ_AGE_COLORS = ["#FFB9A0", "#FEAF00", "#FF6700", "#8FD1C9"];
 
+/** شرطتين الخطوات: الغامقة = الخطوة الحالية/اللي عدّت */
+function StepDashes({ step }: { step: 1 | 2 }) {
   return (
-    <span
-      aria-hidden
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden border-2 ${radius} ${
-        selected
-          ? "border-[#00303A] dark:border-[#FEAF00]"
-          : "border-[#00303A]/10 dark:border-white/10"
-      }`}
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: src ? undefined : folder.color || "#FEAF00",
-      }}
-    >
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
+    <div className="flex gap-1.5" aria-hidden>
+      {[1, 2].map((s) => (
+        <span
+          key={s}
+          className={`h-2 w-7 rounded-full transition-colors ${
+            s <= step ? "bg-[#00303A]" : "bg-[#00303A]/25"
+          }`}
         />
-      ) : (
-        <span className="text-xl font-black text-[#00303A]">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-      )}
-    </span>
+      ))}
+    </div>
   );
 }
-
-// ─── Selection wizard (مودال الخطوتين) ─────────────────────────────────────────
 
 interface WizardProps {
   isAr: boolean;
@@ -201,12 +182,10 @@ interface WizardProps {
   folders: CurriculumCategory[];
   folderStageCount: (folderId: string) => number;
   draftFolder: CurriculumCategory | null;
-  draftAge: AgeCategory | null;
   ageOptions: AgeOption[];
   onPickFolder: (f: CurriculumCategory) => void;
   onPickAge: (a: AgeCategory) => void;
   onStep: (s: 1 | 2) => void;
-  onConfirm: () => void;
   onClose: () => void;
 }
 
@@ -217,17 +196,14 @@ function SelectionWizard({
   folders,
   folderStageCount,
   draftFolder,
-  draftAge,
   ageOptions,
   onPickFolder,
   onPickAge,
   onStep,
-  onConfirm,
   onClose,
 }: WizardProps) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
-  const BackArrow = isAr ? ArrowRight : ArrowLeft;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -239,10 +215,23 @@ function SelectionWizard({
     };
   }, [onClose]);
 
-  const selectedCls =
-    "border-[#00303A] bg-[#FEAF00]/30 dark:border-[#FEAF00] dark:bg-[#FEAF00]/10";
-  const idleCls =
-    "border-[#00303A]/15 bg-white hover:border-[#00303A]/50 dark:border-white/10 dark:bg-white/5 dark:hover:border-white/30";
+  const closeBtn = (cls: string) => (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={tr("إغلاق", "Close")}
+      className={`absolute z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/70 text-[#00303A] transition hover:bg-white ${cls}`}
+    >
+      <X className="h-4 w-4" />
+    </button>
+  );
+
+  // أحجام الدواير: بتكبر مع السن، وبتصغر لو الفئات كتير
+  const n = ageOptions.length;
+  const maxSize = n <= 4 ? 225 : n <= 6 ? 170 : 130;
+  const minSize = n <= 4 ? 150 : n <= 6 ? 110 : 84;
+  const sizeOf = (i: number) =>
+    n <= 1 ? maxSize : Math.round(minSize + ((maxSize - minSize) * i) / (n - 1));
 
   return (
     <div
@@ -250,58 +239,46 @@ function SelectionWizard({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/75 p-3 backdrop-blur-sm sm:p-5"
       onClick={onClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        onClick={(e) => e.stopPropagation()}
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-[28px] bg-[#FFF3E0] p-6 shadow-2xl transition-[max-width] duration-200 dark:bg-[#0d1d24] sm:p-10 ${
-          step === 1 ? "max-w-[860px]" : "max-w-[980px]"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={tr("إغلاق", "Close")}
-          className={`absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/80 transition hover:bg-white dark:bg-white/10 dark:hover:bg-white/20 sm:end-8 sm:top-8 ${INK}`}
+      {/* ═════════ STEP 1: اختار المسار ═════════ */}
+      {step === 1 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr("اختار المسار", "Choose a track")}
+          onClick={(e) => e.stopPropagation()}
+          className="relative flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-hidden rounded-[28px] bg-[#FFF3E0] shadow-2xl md:min-h-[440px] md:flex-row"
         >
-          <X className="h-4 w-4" />
-        </button>
+          {closeBtn("start-3 top-3 md:hidden")}
 
-        <p className={`text-xs font-black ${ORANGE_TXT}`}>
-          {tr(`الخطوة ${step} من 2`, `Step ${step} of 2`)}
-        </p>
-        <h2 className={`mt-2 text-2xl font-black sm:text-[30px] ${INK}`}>
-          {step === 1
-            ? tr("اختار المسار", "Choose a track")
-            : tr("اختار الفئة العمرية للطالب", "Choose the student's age group")}
-        </h2>
-        <p className={`mt-2 text-sm font-semibold ${MUTED}`}>
-          {step === 1
-            ? tr("حدّد التخصص اللي الطالب عايز يبدأ بيه.", "Pick the specialty the student wants to start with.")
-            : tr("هنعرضلك الكورسات المناسبة لسنه على طول.", "We'll show the courses that fit their age.")}
-        </p>
-
-        <div className="mt-6 flex gap-2" aria-hidden>
-          {[1, 2].map((s) => (
+          {/* اللوحة البرتقالي */}
+          <div className="relative flex shrink-0 flex-col bg-[#FF6700] p-6 text-[#00303A] md:w-[36.7%] md:p-9">
+            <div className="flex">
+              <StepDashes step={1} />
+            </div>
+            <h2 className="mt-5 text-3xl font-black leading-tight md:mt-8 md:text-4xl">
+              {tr("اختار المسار", "Choose a track")}
+            </h2>
+            <p className="mt-2 text-sm font-semibold">
+              {tr("اختار التخصص اللي ابنك هيبدأ بيه.", "Pick the specialty your child will start with.")}
+            </p>
             <span
-              key={s}
-              className={`h-1.5 flex-1 rounded-full transition-colors ${
-                s <= step ? "bg-[#FF6700]" : "bg-[#00303A]/15 dark:bg-white/15"
-              }`}
-            />
-          ))}
-        </div>
+              dir="ltr"
+              aria-hidden
+              className="mt-auto hidden select-none pt-8 text-[96px] font-black leading-none text-black/20 md:block"
+            >
+              {"</>"}
+            </span>
+          </div>
 
-        {/* ═════════ STEP 1 ═════════ */}
-        {step === 1 && (
-          <>
+          {/* قايمة المسارات */}
+          <div style={WIZARD_SCROLL} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8">
             {folders.length === 0 ? (
-              <div className="mt-6 rounded-2xl border-2 border-dashed border-[#00303A]/20 p-10 text-center dark:border-white/20">
-                <FolderOpen className={`mx-auto mb-3 h-9 w-9 ${MUTED}`} />
-                <p className={`text-sm font-extrabold ${INK}`}>{tr("لسه مفيش مسارات مضافة", "No tracks yet")}</p>
+              <div className="rounded-2xl border-2 border-dashed border-[#00303A]/20 p-10 text-center">
+                <FolderOpen className={`mx-auto mb-3 h-9 w-9 ${W_MUTED}`} />
+                <p className={`text-sm font-extrabold ${W_INK}`}>{tr("لسه مفيش مسارات مضافة", "No tracks yet")}</p>
               </div>
             ) : (
-              <ul className="mt-6 space-y-3">
+              <ul className="space-y-3">
                 {folders.map((f, i) => {
                   const selected = draftFolder?._id === f._id;
                   const count = folderStageCount(f._id);
@@ -309,125 +286,112 @@ function SelectionWizard({
                     <li key={f._id}>
                       <button
                         type="button"
-                        onClick={() => onPickFolder(f)}
+                        onClick={() => {
+                          onPickFolder(f);
+                          onStep(2);
+                        }}
                         aria-pressed={selected}
-                        className={`flex w-full items-center gap-4 rounded-2xl border-2 px-4 py-3 text-start transition sm:gap-5 sm:px-5 ${
-                          selected ? selectedCls : idleCls
+                        className={`group flex w-full items-center gap-4 rounded-2xl px-5 py-4 text-start transition ${
+                          selected ? "bg-[#FEAF00]" : "bg-white hover:bg-[#FEAF00]/50"
                         }`}
                       >
-                        <FolderThumb folder={f} index={i} selected={selected} />
-                        <span className="min-w-0 flex-1">
-                          <span className={`block text-lg font-black ${INK}`}>{f.name}</span>
-                          {f.description && (
-                            <span className={`mt-0.5 block truncate text-sm font-semibold ${MUTED}`}>
-                              {f.description}
-                            </span>
-                          )}
+                        <span dir="ltr" className="w-9 shrink-0 text-2xl font-black tabular-nums text-[#C2410C]">
+                          {String(i + 1).padStart(2, "0")}
                         </span>
-                        <span className={`hidden shrink-0 text-sm font-extrabold sm:block ${MUTED}`}>
+                        <span className={`min-w-0 flex-1 truncate text-lg font-black sm:text-xl ${W_INK}`}>
+                          {f.name}
+                        </span>
+                        <span className={`shrink-0 text-xs font-extrabold ${W_MUTED}`}>
                           {count} {tr("مراحل", "stages")}
                         </span>
-                        {selected ? (
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A]">
-                            <Check className="h-4 w-4" strokeWidth={3.5} />
-                          </span>
-                        ) : (
-                          <ForwardArrow className={`h-4 w-4 shrink-0 ${MUTED}`} />
-                        )}
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#00303A] text-white transition-transform group-hover:scale-110">
+                          <ForwardArrow className="h-4 w-4" strokeWidth={3} />
+                        </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
             )}
+          </div>
+        </div>
+      )}
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed border-[#00303A]/15 pt-6 dark:border-white/15">
-              <p className={`text-sm font-semibold ${MUTED}`}>
-                {tr("تقدر تغيّر اختيارك في أي وقت.", "You can change your choice anytime.")}
-              </p>
-              <button type="button" disabled={!draftFolder} onClick={() => onStep(2)} className={BTN}>
-                {tr("متابعة", "Continue")}
-                <ForwardArrow className="h-4 w-4" strokeWidth={3} />
-              </button>
-            </div>
-          </>
-        )}
+      {/* ═════════ STEP 2: عمر الطالب كام؟ ═════════ */}
+      {step === 2 && draftFolder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr("عمر الطالب كام؟", "How old is the student?")}
+          onClick={(e) => e.stopPropagation()}
+          style={WIZARD_SCROLL}
+          className="relative max-h-[92vh] w-full max-w-[980px] overflow-y-auto rounded-[28px] bg-[#FFF3E0] px-5 pb-10 pt-8 text-center shadow-2xl sm:px-10"
+        >
+          {closeBtn("start-4 top-4")}
 
-        {/* ═════════ STEP 2 ═════════ */}
-        {step === 2 && draftFolder && (
-          <>
-            <div
-              className={`mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-extrabold dark:bg-white/10 ${INK}`}
+          <div className="flex justify-center">
+            <StepDashes step={2} />
+          </div>
+          <h2 className={`mt-5 text-3xl font-black sm:text-4xl ${W_INK}`}>
+            {tr("عمر الطالب كام؟", "How old is the student?")}
+          </h2>
+          <p className={`mt-2 text-sm font-semibold ${W_MUTED}`}>
+            {tr("هنعرضلك الكورسات المناسبة لسنه على طول.", "We'll show the courses that fit their age.")}
+          </p>
+
+          <div
+            className={`mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-extrabold ${W_INK}`}
+          >
+            <span>
+              {tr("المسار:", "Track:")} {draftFolder.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => onStep(1)}
+              className={`${W_ORANGE} font-black underline underline-offset-2`}
             >
-              {draftFolder.cover_image && <FolderThumb folder={draftFolder} index={0} size={28} />}
-              <span className={MUTED}>{tr("المسار:", "Track:")}</span>
-              <span>{draftFolder.name}</span>
-              <button
-                type="button"
-                onClick={() => onStep(1)}
-                className="text-[#C2410C] underline underline-offset-2 dark:text-[#FB923C]"
-              >
-                {tr("غيّر", "Change")}
-              </button>
-            </div>
+              {tr("غيّر", "Change")}
+            </button>
+          </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ageOptions.map(({ age, count }) => {
-                const disabled = count === 0;
-                const selected = !disabled && draftAge?._id === age._id;
-                const { num, unit } = splitAge(getAgeDisplay(age.age_range, locale));
-                return (
+          <ul className="mt-9 flex flex-wrap items-end justify-center gap-x-6 gap-y-8 sm:gap-x-9">
+            {ageOptions.map(({ age, count }, i) => {
+              const disabled = count === 0;
+              const size = sizeOf(i);
+              const { num } = splitAge(getAgeDisplay(age.age_range, locale));
+              const label = isAr ? age.name_ar : age.name_en;
+              return (
+                <li key={age._id} className="flex flex-col items-center gap-3">
                   <button
-                    key={age._id}
                     type="button"
                     disabled={disabled}
                     onClick={() => onPickAge(age)}
-                    aria-pressed={selected}
-                    className={`relative flex min-h-[200px] flex-col rounded-2xl border-2 p-5 text-start transition ${
-                      disabled ? "cursor-not-allowed border-[#00303A]/10 opacity-45 dark:border-white/10" : selected ? selectedCls : idleCls
+                    title={disabled ? tr("مش متاح في المسار ده دلوقتي.", "Not available in this track yet.") : label}
+                    className={`flex aspect-square items-center justify-center rounded-full font-black text-[#00303A] transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#00303A] ${
+                      disabled ? "cursor-not-allowed opacity-40" : "hover:scale-105 active:scale-95"
                     }`}
+                    style={{
+                      width: `min(${size}px, 40vw)`,
+                      fontSize: `min(${Math.round(size * 0.2)}px, 7.5vw)`,
+                      backgroundColor: disabled ? "rgba(0,48,58,0.12)" : WIZ_AGE_COLORS[i % WIZ_AGE_COLORS.length],
+                    }}
                   >
-                    {selected && (
-                      <span className="absolute end-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#FF6700] text-[#00303A]">
-                        <Check className="h-3.5 w-3.5" strokeWidth={3.5} />
+                    <AgeNum value={num} />
+                  </button>
+                  <span className={`max-w-[150px] text-sm font-black leading-snug ${W_INK}`}>
+                    {label}
+                    {disabled && (
+                      <span className={`mt-0.5 block text-xs font-semibold ${W_MUTED}`}>
+                        {tr("مش متاح دلوقتي", "Not available yet")}
                       </span>
                     )}
-                    <span className={`text-5xl font-black leading-none ${INK}`}>
-                      <AgeNum value={num} />
-                    </span>
-                    <span className={`mt-1.5 text-xs font-extrabold ${MUTED}`}>{unit || tr("سنة", "years")}</span>
-                    <span className={`mt-5 text-base font-black ${INK}`}>
-                      {isAr ? age.name_ar : age.name_en}
-                    </span>
-                    <span className={`mt-1 text-[13px] font-semibold leading-relaxed ${MUTED}`}>
-                      {disabled
-                        ? tr("مش متاح في المسار ده دلوقتي.", "Not available in this track yet.")
-                        : isAr
-                          ? age.description_ar
-                          : age.description_en}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed border-[#00303A]/15 pt-6 dark:border-white/15">
-              <button
-                type="button"
-                onClick={() => onStep(1)}
-                className={`inline-flex items-center gap-1.5 text-sm font-extrabold hover:underline ${INK}`}
-              >
-                <BackArrow className="h-4 w-4" />
-                {tr("رجوع للمسارات", "Back to tracks")}
-              </button>
-              <button type="button" disabled={!draftAge} onClick={onConfirm} className={BTN}>
-                {tr("اعرض الكورسات", "Show courses")}
-                <ForwardArrow className="h-4 w-4" strokeWidth={3} />
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -519,7 +483,6 @@ const CurriculumTimeline = ({
   const [wizardOpen, setWizardOpen] = useState(true);
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
   const [draftFolder, setDraftFolder] = useState<CurriculumCategory | null>(null);
-  const [draftAge, setDraftAge] = useState<AgeCategory | null>(null);
 
   // Fallback fetch if SSR didn't supply data
   useEffect(() => {
@@ -593,28 +556,24 @@ const CurriculumTimeline = ({
     [ageCategories, getFolderStages],
   );
 
-  // ─── Wizard (الافتراضي: أول مسار + أول فئة متاحة) ───
+  // ─── Wizard (الافتراضي: أول مسار) ───
   const effDraftFolder = draftFolder ?? folders[0] ?? null;
   const draftAgeOptions = useMemo(
     () => getAgeOptions(effDraftFolder),
     [getAgeOptions, effDraftFolder],
   );
-  const effDraftAge =
-    draftAgeOptions.find((o) => o.count > 0 && o.age._id === draftAge?._id)?.age ??
-    draftAgeOptions.find((o) => o.count > 0)?.age ??
-    null;
 
   const openWizard = (step: 1 | 2) => {
     setDraftFolder(selectedFolder);
-    setDraftAge(selectedAge);
     setWizardStep(step);
     setWizardOpen(true);
   };
 
-  const confirmWizard = () => {
-    if (!effDraftFolder || !effDraftAge) return;
+  // اختيار السن بيأكّد كل حاجة على طول (من غير زرار تأكيد)
+  const pickAge = (age: AgeCategory) => {
+    if (!effDraftFolder) return;
     setSelectedFolder(effDraftFolder);
-    setSelectedAge(effDraftAge);
+    setSelectedAge(age);
     setWizardOpen(false);
   };
 
@@ -953,12 +912,10 @@ const CurriculumTimeline = ({
           folders={folders}
           folderStageCount={(id) => getFolderStages(id).length}
           draftFolder={effDraftFolder}
-          draftAge={effDraftAge}
           ageOptions={draftAgeOptions}
           onPickFolder={(f) => setDraftFolder(f)}
-          onPickAge={(a) => setDraftAge(a)}
+          onPickAge={pickAge}
           onStep={setWizardStep}
-          onConfirm={confirmWizard}
           onClose={() => setWizardOpen(false)}
         />
       )}
