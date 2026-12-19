@@ -1,47 +1,36 @@
 // models/AgeCategory.js
 import mongoose from 'mongoose';
 
-// حذف الموديل من الكاش أولاً
-delete mongoose.connection.models['AgeCategory'];
-
 const AgeCategorySchema = new mongoose.Schema({
   age_range: {
     type: {
-      en: { 
-        type: String, 
-        required: true
-        // تم إزالة الـ enum للسماح بقيم مخصصة
-      },
-      ar: { 
-        type: String, 
-        required: true
-        // تم إزالة الـ enum للسماح بقيم مخصصة
-      }
+      en: { type: String, required: true },
+      ar: { type: String, required: true }
     },
     required: true
   },
-  name_en: { 
-    type: String, 
+  name_en: {
+    type: String,
     required: true,
-    maxlength: 100 
+    maxlength: 100
   },
-  name_ar: { 
-    type: String, 
+  name_ar: {
+    type: String,
     required: true,
-    maxlength: 100 
+    maxlength: 100
   },
-  description_en: { 
-    type: String, 
+  description_en: {
+    type: String,
     required: true,
-    maxlength: 500 
+    maxlength: 500
   },
-  description_ar: { 
-    type: String, 
+  description_ar: {
+    type: String,
     required: true,
-    maxlength: 500 
+    maxlength: 500
   },
-  order: { 
-    type: Number, 
+  order: {
+    type: Number,
     required: true,
     min: 1,
     max: 10
@@ -54,9 +43,9 @@ const AgeCategorySchema = new mongoose.Schema({
     type: String,
     default: '👶'
   }
-}, { 
-  timestamps: true 
+}, {
+  timestamps: true
 });
 
-export default mongoose.models.AgeCategory || 
+export default mongoose.models.AgeCategory ||
   mongoose.model('AgeCategory', AgeCategorySchema);

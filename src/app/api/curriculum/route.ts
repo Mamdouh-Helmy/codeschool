@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumStage from "../../models/CurriculumStage";
 import AgeCategory from "../../models/AgeCategory";
+import { revalidateCurriculum } from "@/lib/revalidateCurriculum";
 
 /** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
 function normalizeOutcomes(value: unknown): string[] | undefined {
@@ -34,7 +35,8 @@ export async function GET(request: Request) {
 
     const stages = await CurriculumStage.find(query)
       .populate("age_category_id")
-      .sort({ order_index: 1 });
+      .sort({ order_index: 1 })
+      .lean();
 
     return NextResponse.json({
       success: true,
@@ -54,7 +56,6 @@ export async function POST(request: Request) {
     await connectDB();
     const body = await request.json();
 
-    // التحقق من الحقول المطلوبة
     const requiredFields = [
       "age_category_id",
       "title_en",
@@ -81,30 +82,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // التحقق من وجود الفئة العمرية باستخدام age_category_id
     const ageCategory = await AgeCategory.findById(body.age_category_id);
 
     if (!ageCategory) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Age category not found",
-        },
+        { success: false, message: "Age category not found" },
         { status: 404 }
       );
     }
 
-    // إنشاء الـ stage مع التأكد من البيانات
     const newStage = await CurriculumStage.create({
       ...body,
-      // تأكد من أن age_range مأخوذ من الفئة العمرية
       age_range: ageCategory.age_range,
       name_en: ageCategory.name_en,
       name_ar: ageCategory.name_ar,
-      // نقط "هيتعلم إيه؟" (اختيارية)
       outcomes_en: normalizeOutcomes(body.outcomes_en) ?? [],
       outcomes_ar: normalizeOutcomes(body.outcomes_ar) ?? [],
     });
+
+    revalidateCurriculum();
 
     return NextResponse.json(
       {
@@ -117,7 +113,6 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error("Error creating curriculum stage:", error);
 
-    // معالجة أخطاء محددة
     if (error.name === "ValidationError") {
       return NextResponse.json(
         { success: false, message: "Validation error", errors: error.errors },

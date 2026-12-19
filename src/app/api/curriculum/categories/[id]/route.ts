@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import CurriculumCategory from "../../../../models/CurriculumCategory";
 import CurriculumStage from "../../../../models/CurriculumStage";
 import { ensureAdmin } from "@/lib/adminGuard";
+import { revalidateCurriculum } from "@/lib/revalidateCurriculum";
 
 export async function PUT(
   request: Request,
@@ -51,6 +52,8 @@ export async function PUT(
       );
     }
 
+    revalidateCurriculum();
+
     return NextResponse.json({
       success: true,
       data: updated,
@@ -94,6 +97,8 @@ export async function DELETE(
       { category_id: id },
       { $set: { category_id: null } },
     );
+
+    revalidateCurriculum();
 
     return NextResponse.json({
       success: true,

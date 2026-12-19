@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumCategory from "../../../models/CurriculumCategory";
 import { ensureAdmin } from "@/lib/adminGuard";
+import { revalidateCurriculum } from "@/lib/revalidateCurriculum";
 
 function makeSlug(name: string) {
   return name
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
       color: typeof body.color === "string" && body.color.trim() ? body.color.trim() : "#f97316",
       order: Number.isFinite(Number(body.order)) ? Number(body.order) : 0,
     });
+
+    revalidateCurriculum();
 
     return NextResponse.json(
       { success: true, data: category, message: "Category created successfully" },

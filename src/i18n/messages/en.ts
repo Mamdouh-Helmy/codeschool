@@ -4971,6 +4971,7 @@ const en = {
   "curriculum.folders.perPage": "page",
   "curriculum.folders.confirmDeleteStage": "Are you sure you want to delete this stage?",
   "curriculum.folders.lockedHint": "This stage already belongs to a folder. Remove it from its current folder first before moving it.",
+  "youngStars.noLeaders": "No leaders yet. Be the first star to show up here!",
 };
 
 export default en;

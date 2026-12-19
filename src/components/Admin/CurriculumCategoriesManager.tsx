@@ -123,14 +123,21 @@ export default function CurriculumCategoriesManager() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [allRes, agesRes] = await Promise.all([
+      const [allRes, agesRes, catsRes] = await Promise.all([
         fetch("/api/curriculum/all", { cache: "no-store" }),
         fetch("/api/categories", { cache: "no-store" }),
+        fetch("/api/curriculum/categories", { cache: "no-store" }),
       ]);
-      const [allJson, agesJson] = await Promise.all([allRes.json(), agesRes.json()]);
+      const [allJson, agesJson, catsJson] = await Promise.all([
+        allRes.json(),
+        agesRes.json(),
+        catsRes.json(),
+      ]);
 
       if (allJson.success) {
-        const cats: CategoryItem[] = allJson.categories || [];
+        const cats: CategoryItem[] = catsJson.success
+          ? catsJson.data || []
+          : allJson.categories || [];
         setCategories(cats);
         setStages(allJson.data || []);
         setSelectedFolderId((prev) => {
@@ -243,6 +250,19 @@ export default function CurriculumCategoriesManager() {
       setStages((prev) => prev.filter((s) => s._id !== stageId));
       toast.success(t("cms.common.savedSuccess"));
     }
+  };
+
+  // اللستة خفيفة (من غير media_url / outcomes)، فبنجيب المرحلة كاملة قبل التعديل
+  // وإلا الحفظ هيمسح الصورة والنقط
+  const openEditStage = async (st: StageItem) => {
+    try {
+      const r = await fetch(`/api/curriculum/${st._id}`, { cache: "no-store" });
+      const j = await r.json();
+      setEditingStage(j.success ? j.data : st);
+    } catch {
+      setEditingStage(st);
+    }
+    setStageModalOpen(true);
   };
 
   const handleDeleteAge = async (id: string) => {
@@ -756,10 +776,7 @@ export default function CurriculumCategoriesManager() {
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingStage(st);
-                            setStageModalOpen(true);
-                          }}
+                          onClick={() => openEditStage(st)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90"
                         >
                           <Pencil className="w-3 h-3" />

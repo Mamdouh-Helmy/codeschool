@@ -2,8 +2,8 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import CurriculumStage from "../../../models/CurriculumStage";
-import CurriculumCategory from "../../../models/CurriculumCategory";
-import AgeCategory from "../../../models/AgeCategory";
+import { fetchCurriculumList } from "@/lib/curriculumData";
+import { revalidateCurriculum } from "@/lib/revalidateCurriculum";
 
 /** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
 function normalizeOutcomes(value: unknown): string[] | undefined {
@@ -21,31 +21,10 @@ function normalizeOutcomes(value: unknown): string[] | undefined {
 
 export async function GET() {
   try {
-    await connectDB();
-    const [stages, categories, ageCategories] = await Promise.all([
-      CurriculumStage.find({})
-        .select(
-          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url outcomes_en outcomes_ar",
-        )
-        .sort({ order_index: 1 })
-        .lean(),
-      CurriculumCategory.find({})
-        .select("name slug description cover_image color order")
-        .sort({ order: 1, createdAt: 1 })
-        .lean(),
-      AgeCategory.find({ is_active: true })
-        .select("age_range name_en name_ar description_en description_ar order icon")
-        .sort({ order: 1 })
-        .lean(),
-    ]);
+    const { stages, categories, ageCategories } = await fetchCurriculumList();
 
     return NextResponse.json(
-      {
-        success: true,
-        data: stages,
-        categories,
-        ageCategories,
-      },
+      { success: true, data: stages, categories, ageCategories },
       {
         headers: {
           "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
@@ -83,10 +62,7 @@ export async function POST(request: Request) {
 
     if (missingFields.length > 0) {
       return NextResponse.json(
-        {
-          success: false,
-          message: `Missing required fields: ${missingFields.join(", ")}`,
-        },
+        { success: false, message: `Missing required fields: ${missingFields.join(", ")}` },
         { status: 400 },
       );
     }
@@ -97,12 +73,10 @@ export async function POST(request: Request) {
       outcomes_ar: normalizeOutcomes(body.outcomes_ar) ?? [],
     });
 
+    revalidateCurriculum();
+
     return NextResponse.json(
-      {
-        success: true,
-        data: newStage,
-        message: "Curriculum stage created successfully",
-      },
+      { success: true, data: newStage, message: "Curriculum stage created successfully" },
       { status: 201 },
     );
   } catch (error: any) {
@@ -114,17 +88,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-
     if (error.code === 11000) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Curriculum stage with this order index already exists",
-        },
+        { success: false, message: "Curriculum stage with this order index already exists" },
         { status: 409 },
       );
     }
-
     return NextResponse.json(
       { success: false, message: "Failed to create curriculum stage" },
       { status: 500 },

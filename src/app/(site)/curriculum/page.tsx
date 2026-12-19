@@ -7,18 +7,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import CurriculumTimeline from "@/components/Curriculum/CurriculumTimeline";
 import TicketSection from "@/components/Home/TicketSection";
 import { buildLocalizedMetadata, getServerLocale } from "@/lib/seo";
-import { connectDB } from "@/lib/mongodb";
-import CurriculumStage from "@/app/models/CurriculumStage";
-import CurriculumCategory from "@/app/models/CurriculumCategory";
-import AgeCategory from "@/app/models/AgeCategory";
+import { fetchCurriculumList } from "@/lib/curriculumData";
 
-/**
- * ليه الصفحة كانت بطيئة؟
- * getServerLocale() بيقرا الكوكيز → الصفحة بقت dynamic → `revalidate` بيتتجاهل
- * → كل زيارة كانت بتفتح اتصال Mongo وتعمل 3 queries.
- * الحل: نكاشّي الداتا نفسها (مش الصفحة) بـ unstable_cache، فالزيارات بتقرا من الكاش لحد ما يعدّي الوقت
- * أو نمسحه بـ revalidateTag("curriculum") من الـ admin routes بعد أي تعديل.
- */
 const CURRICULUM_REVALIDATE_SECONDS = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -35,30 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+// الـ key اتغيّر (v2) عشان أي كاش قديم ضخم يتجاهل
 const getCachedCurriculumData = unstable_cache(
-  async () => {
-    await connectDB();
-    const [stages, categories, ageCategories] = await Promise.all([
-      CurriculumStage.find({})
-        .select(
-          "title_en title_ar platform duration lessons_count projects_count description_en description_ar order_index age_category_id category_id age_range language_type media_url outcomes_en outcomes_ar",
-        )
-        .sort({ order_index: 1 })
-        .lean(),
-      CurriculumCategory.find({})
-        .select("name slug description cover_image color order")
-        .sort({ order: 1, createdAt: 1 })
-        .lean(),
-      AgeCategory.find({ is_active: true })
-        .select("age_range name_en name_ar description_en description_ar order icon")
-        .sort({ order: 1 })
-        .lean(),
-    ]);
-
-    // ObjectId / Date → نصوص عشان تتخزن في الكاش وتتبعت للـ Client Component
-    return JSON.parse(JSON.stringify({ stages, categories, ageCategories }));
-  },
-  ["curriculum-initial-data-v1"],
+  fetchCurriculumList,
+  ["curriculum-list-v2"],
   { revalidate: CURRICULUM_REVALIDATE_SECONDS, tags: ["curriculum"] },
 );
 
@@ -72,7 +42,6 @@ async function getInitialCurriculumData() {
   }
 }
 
-// نفس لون خلفية السكشن (variant="tickets") عشان الصفحة كلها تبقى لون واحد من فوق لتحت
 const PAGE_BG = "bg-[#FBF3E1] dark:bg-darkmode";
 
 export default async function CurriculumPage() {
@@ -90,8 +59,6 @@ export default async function CurriculumPage() {
 
   return (
     <main className={PAGE_BG}>
-      {/* Hero بنفس خلفية الصفحة: من غير شريط أبيض فوق وبيج تحت.
-          لو الـ Navbar عندك fixed وغطّى العنوان، زوّد pt-* هنا. */}
       <header dir={isAr ? "rtl" : "ltr"} className="container mx-auto max-w-6xl px-4 pb-2 pt-28 sm:pt-32">
         <nav aria-label={isAr ? "مسار التنقل" : "Breadcrumb"}>
           <ol className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#00303A]/65 dark:text-darkmuted">
@@ -117,7 +84,6 @@ export default async function CurriculumPage() {
         </p>
       </header>
 
-      {/* variant: "tickets" (C) | "polaroid" (A) | "bento" (B) */}
       <CurriculumTimeline initialData={initialData} variant="tickets" />
       <TicketSection />
     </main>

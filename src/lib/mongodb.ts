@@ -6,10 +6,13 @@ if (!MONGODB_URI) {
   throw new Error("❌ MONGODB_URI is not defined in .env");
 }
 
-if (!(global as any).mongoose) {
-  (global as any).mongoose = { conn: null, promise: null };
-}
-const cached = (global as any).mongoose;
+type MongooseCache = {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+};
+
+const g = global as unknown as { mongoose?: MongooseCache };
+const cached: MongooseCache = g.mongoose ?? (g.mongoose = { conn: null, promise: null });
 
 export const connectDB = async () => {
   if (cached.conn) return cached.conn;
@@ -17,10 +20,18 @@ export const connectDB = async () => {
   if (!cached.promise) {
     cached.promise = mongoose.connect(MONGODB_URI, {
       dbName: "codeschool",
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 8000, // بدل 30 ثانية
+      socketTimeoutMS: 30000,
     });
   }
 
-  cached.conn = await cached.promise;
+  try {
+    cached.conn = await cached.promise;
+  } catch (err) {
+    cached.promise = null; // مهم: عشان المحاولة الجاية تفتح اتصال جديد
+    throw err;
+  }
   return cached.conn;
 };
 

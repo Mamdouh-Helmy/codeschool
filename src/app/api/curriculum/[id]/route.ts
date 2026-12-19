@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import CurriculumStage from '../../../models/CurriculumStage';
 import mongoose from 'mongoose';
+import { revalidateCurriculum } from '@/lib/revalidateCurriculum';
 
 /** يقبل array أو نص متعدد الأسطر (كل سطر نقطة) ويرجّع array نضيفة */
 function normalizeOutcomes(value: unknown): string[] | undefined {
@@ -33,7 +34,8 @@ export async function GET(
       );
     }
 
-    const stage = await CurriculumStage.findById(id).populate('age_category_id');
+    // lean + من غير populate: أسرع وأخف
+    const stage = await CurriculumStage.findById(id).lean();
 
     if (!stage) {
       return NextResponse.json(
@@ -42,10 +44,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      data: stage
-    });
+    return NextResponse.json({ success: true, data: stage });
   } catch (error) {
     console.error('Error fetching curriculum stage:', error);
     return NextResponse.json(
@@ -71,7 +70,7 @@ export async function PUT(
       );
     }
 
-    // ✅ منع إضافة مرحلة إلى فولدر آخر إذا كانت مرتبطة بفولدر حالي بالفعل
+    // منع إضافة مرحلة إلى فولدر آخر إذا كانت مرتبطة بفولدر حالي بالفعل
     if (body.category_id) {
       const existingStage = await CurriculumStage.findById(id)
         .select('category_id')
@@ -99,7 +98,6 @@ export async function PUT(
       }
     }
 
-    // نقط "هيتعلم إيه؟": نظّفها لو اتبعتت في الطلب
     const update: Record<string, unknown> = { ...body };
     const outcomesEn = normalizeOutcomes(body.outcomes_en);
     const outcomesAr = normalizeOutcomes(body.outcomes_ar);
@@ -118,6 +116,8 @@ export async function PUT(
         { status: 404 }
       );
     }
+
+    revalidateCurriculum();
 
     return NextResponse.json({
       success: true,
@@ -156,6 +156,8 @@ export async function DELETE(
         { status: 404 }
       );
     }
+
+    revalidateCurriculum();
 
     return NextResponse.json({
       success: true,

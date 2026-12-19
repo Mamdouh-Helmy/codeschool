@@ -5084,6 +5084,7 @@ const ar = {
   "curriculum.folders.perPage": "صفحة",
   "curriculum.folders.confirmDeleteStage": "هل أنت متأكد من حذف هذه المرحلة؟",
   "curriculum.folders.lockedHint": "هذه المرحلة مضافة بالفعل داخل هذا المجلد. قم بإزالتها من المجلد أولاً لإضافتها في مجلد آخر.",
+  "youngStars.noLeaders": "لسه مفيش نجوم متصدّرين. كن أول واحد يظهر هنا!",
 };
 
 export default ar;

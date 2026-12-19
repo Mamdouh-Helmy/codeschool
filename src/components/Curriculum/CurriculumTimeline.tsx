@@ -488,6 +488,30 @@ const CurriculumTimeline = ({
   const [selectedAge, setSelectedAge] = useState<AgeCategory | null>(null);
   const [selectedStage, setSelectedStage] = useState<{ stage: CurriculumStage; index: number } | null>(null);
 
+  // تفاصيل الكورس (صورة + نقط + وصف كامل) بتتجاب لما الزائر يفتحه
+  const [detail, setDetail] = useState<Partial<CurriculumStage> | null>(null);
+
+  const openStage = useCallback((stage: CurriculumStage, index: number) => {
+    setSelectedStage({ stage, index }); // يفتح فورًا بالداتا الخفيفة
+    setDetail(null);
+    if (!stage._id) return;
+    fetch(`/api/curriculum/${stage._id}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j?.success) return;
+        const d = j.data;
+        setDetail({
+          _id: d._id,
+          media_url: d.media_url,
+          outcomes_en: d.outcomes_en,
+          outcomes_ar: d.outcomes_ar,
+          description_en: d.description_en,
+          description_ar: d.description_ar,
+        });
+      })
+      .catch(() => {});
+  }, []);
+
   // Wizard
   const [wizardOpen, setWizardOpen] = useState(true);
   const [wizardStep, setWizardStep] = useState<1 | 2>(1);
@@ -659,7 +683,7 @@ const CurriculumTimeline = ({
     <button
       key={stage._id || idx}
       type="button"
-      onClick={() => setSelectedStage({ stage, index: idx })}
+      onClick={() => openStage(stage, idx)}
       onMouseEnter={preloadStageModal}
       onFocus={preloadStageModal}
       onTouchStart={preloadStageModal}
@@ -714,7 +738,7 @@ const CurriculumTimeline = ({
     <button
       key={stage._id || idx}
       type="button"
-      onClick={() => setSelectedStage({ stage, index: idx })}
+      onClick={() => openStage(stage, idx)}
       onMouseEnter={preloadStageModal}
       onFocus={preloadStageModal}
       onTouchStart={preloadStageModal}
@@ -778,7 +802,7 @@ const CurriculumTimeline = ({
       <button
         key={stage._id || idx}
         type="button"
-        onClick={() => setSelectedStage({ stage, index: idx })}
+        onClick={() => openStage(stage, idx)}
         onMouseEnter={preloadStageModal}
         onFocus={preloadStageModal}
         onTouchStart={preloadStageModal}
@@ -938,11 +962,18 @@ const CurriculumTimeline = ({
 
       {selectedStage && (
         <StageModal
-          stage={selectedStage.stage}
+          stage={
+            detail && detail._id === selectedStage.stage._id
+              ? { ...selectedStage.stage, ...detail }
+              : selectedStage.stage
+          }
           index={selectedStage.index}
           trackName={trackName}
           ageLabel={ageLabelNorm}
-          onClose={() => setSelectedStage(null)}
+          onClose={() => {
+            setSelectedStage(null);
+            setDetail(null);
+          }}
           onEnroll={handleEnroll}
           t={t}
           locale={locale}
