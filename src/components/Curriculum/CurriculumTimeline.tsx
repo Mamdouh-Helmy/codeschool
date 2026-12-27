@@ -32,7 +32,7 @@ const TITLE = "text-3xl font-black leading-tight text-secondary dark:text-white 
 const SUB = "mt-2 text-base font-semibold text-secondary/80 dark:text-darkmuted";
 const DARK_TXT = "text-[#00303A]";
 const BLOCKS = [
-  `bg-primary ${DARK_TXT}`,
+  "bg-primary text-white",
   "bg-PaleCyan text-secondary dark:bg-darklight dark:text-white",
   "bg-secondary text-white",
   `bg-LightYellow ${DARK_TXT}`,
@@ -40,7 +40,7 @@ const BLOCKS = [
 const AGE_COLORS = [
   `bg-LightSkyBlue ${DARK_TXT}`,
   `bg-LightYellow ${DARK_TXT}`,
-  `bg-primary ${DARK_TXT}`,
+  "bg-primary text-white",
   "bg-secondary text-white",
 ];
 const TRACK_SPAN = ["md:col-span-6 md:row-span-2", "md:col-span-3", "md:col-span-3", "md:col-span-6"];
@@ -75,18 +75,18 @@ function matchesAge(stage: CurriculumStage, age: AgeCategory) {
 
 const cldUrl = (url: string) =>
   url.includes("res.cloudinary.com")
-    ? url.replace("/upload/", "/upload/f_auto,q_auto,w_700,c_limit/")
+    ? url.replace("/upload/", "/upload/f_auto,q_auto,w_1200,c_limit/")
     : url;
 
 // ─── صورة المرحلة من الباك ────────────────────────────────────
-function StageImage({ src, alt, glyph, className }: { src?: string; alt: string; glyph: string; className: string }) {
+function StageImage({ src, alt, glyph }: { src?: string; alt: string; glyph: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className={`block h-48 overflow-hidden bg-white/30 ${className}`}>
+    <span className="block overflow-hidden rounded-[18px] bg-white/30">
       {src && !failed ? (
-        <img src={cldUrl(src)} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+        <img src={cldUrl(src)} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className="block h-auto w-full" />
       ) : (
-        <span dir="ltr" aria-hidden className="flex h-full items-center justify-center text-6xl font-black">{glyph}</span>
+        <span dir="ltr" aria-hidden className="flex aspect-video items-center justify-center text-6xl font-black">{glyph}</span>
       )}
     </span>
   );
@@ -330,7 +330,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData; varian
                   </span>
                   <span className="relative">
                     <span className="block text-2xl font-black sm:text-3xl">{c.name}</span>
-                    {c.description && <span className="mt-2 line-clamp-2 text-sm font-semibold">{c.description}</span>}
+                    {c.description && <span className="mt-2 line-clamp-2 text-sm font-semibold"><bdi>{c.description}</bdi></span>}
                   </span>
                 </button>
               ))}
@@ -375,7 +375,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData; varian
           <>
             <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div>
-                <h2 className={TITLE}>{tr(`كورسات ${track.name}`, `${track.name} courses`)}</h2>
+                <h2 className={TITLE}>{isAr && "كورسات "}<bdi>{track.name}</bdi>{!isAr && " courses"}</h2>
                 <p className={SUB}>{tr("مناسبة لسن", "Suitable for ages")} {ageText(age)}.</p>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -404,8 +404,8 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData; varian
                       <button
                         type="button"
                         onClick={() => setSelected({ stage: raw, index: i })}
-                        className={`pointer-events-auto flex w-full flex-col gap-2 p-3.5 pb-6 text-start shadow-lg transition hover:-translate-y-1 hover:shadow-2xl md:row-start-1 ${BLOCKS[i % 4]} ${
-                          even ? "rounded-[90px_24px] md:col-start-1" : "rounded-[24px_90px] md:col-start-3"
+                        className={`pointer-events-auto flex w-full flex-col gap-2 p-3 pb-6 text-start shadow-lg transition hover:-translate-y-1 hover:shadow-2xl md:row-start-1 ${BLOCKS[i % 4]} ${
+                          even ? "rounded-[28px_28px_72px_28px] md:col-start-1" : "rounded-[28px_28px_28px_72px] md:col-start-3"
                         }`}
                       >
                         <StageImage
@@ -413,12 +413,11 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData; varian
                           src={st.media_url}
                           alt={title}
                           glyph={STAGE_GLYPHS[i % STAGE_GLYPHS.length]}
-                          className={even ? "rounded-[76px_14px]" : "rounded-[14px_76px]"}
                         />
                         <span className="px-4 pt-1 text-2xl font-black leading-snug">{title}</span>
                         <span className="line-clamp-2 px-4 text-sm font-semibold">{isAr ? st.description_ar : st.description_en}</span>
                         <span className="flex items-center justify-between gap-3 px-4 pt-1 text-sm font-black">
-                          <span>{st.duration} · {st.lessons_count} {tr("درس", "lessons")}</span>
+                          <span><bdi>{st.duration}</bdi> · {st.lessons_count} {tr("درس", "lessons")}</span>
                           <span className="flex items-center gap-1">
                             {tr("التفاصيل", "Details")} <Arrow className="h-4 w-4" />
                           </span>
@@ -426,7 +425,7 @@ const CurriculumTimeline = ({ initialData }: { initialData?: InitialData; varian
                       </button>
                       <span
                         aria-hidden
-                        className={`hidden h-14 w-14 place-self-center rounded-full border-[6px] border-white bg-primary text-xl font-black dark:border-darkmode md:col-start-2 md:row-start-1 md:flex md:items-center md:justify-center ${DARK_TXT}`}
+                        className={`hidden h-14 w-14 place-self-center rounded-full border-[6px] border-white bg-primary text-xl font-black dark:border-darkmode md:col-start-2 md:row-start-1 md:flex md:items-center md:justify-center text-white`}
                       >
                         {i + 1}
                       </span>
