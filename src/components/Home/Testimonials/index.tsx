@@ -130,7 +130,7 @@ const Testimonials = () => {
   }
 
   return (
-    <section className="bg-IcyBreeze dark:bg-darklight testimonial">
+    <section className="bg-white dark:bg-darkmode testimonial">
       <div className="container space-y-8">
         <style jsx>{`
           .testimonials-slider {
