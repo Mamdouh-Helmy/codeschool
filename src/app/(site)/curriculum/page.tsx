@@ -42,7 +42,7 @@ async function getInitialCurriculumData() {
   }
 }
 
-const PAGE_BG = "bg-[#FBF3E1] dark:bg-darkmode";
+const PAGE_BG = "bg-white dark:bg-darkmode";
 
 export default async function CurriculumPage() {
   const [locale, initialData] = await Promise.all([

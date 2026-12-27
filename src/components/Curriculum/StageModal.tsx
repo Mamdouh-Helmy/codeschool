@@ -1,8 +1,11 @@
 'use client';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Check, ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
+import { AgeNum, STAGE_GLYPHS, parseAge } from './curriculumShared';
+
+export { AgeNum, STAGE_GLYPHS, TILE_COLORS } from './curriculumShared';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -29,7 +32,6 @@ export interface CurriculumStage {
   category_id?: { _id?: string } | string | null;
   media_url?: string;
   difficulty_level?: string;
-  /** اختياري: لو ضفتهم في الموديل هيظهروا في "هيتعلم إيه؟" */
   outcomes_en?: string[];
   outcomes_ar?: string[];
 }
@@ -46,35 +48,15 @@ interface StageModalProps {
   locale: string;
 }
 
-// ─── Shared design pieces (بيستخدمها CurriculumTimeline كمان) ─────────────────
+/** نفس ترتيب ألوان الكروت في CurriculumTimeline */
+const PANELS = [
+  'bg-primary text-white',
+  'bg-PaleCyan text-secondary',
+  'bg-secondary text-white',
+  'bg-LightYellow text-[#00303A]',
+];
 
-export const STAGE_GLYPHS = ['</>', '{ }', '▶', 'Aa', '★', '01'];
-
-/** ألوان بلاطات المراحل (بتتكرر كل 6) */
-export const TILE_COLORS = ['#FFB9A0', '#FEAF00', '#8FD1C9', '#FF6700', '#FFB9A0', '#FEAF00'];
-
-const INK = '#00303A';
-
-/** "9–12 سنة" → { num: "9–12", unit: "سنة" } */
-export function splitAge(s: string): { num: string; unit: string } {
-  const m = (s || '').match(/^\s*([\d٠-٩][\d٠-٩\s–—\-+]*)\s*(.*)$/);
-  return m ? { num: m[1].trim(), unit: m[2].trim() } : { num: s || '', unit: '' };
-}
-
-/** الأرقام دايماً LTR عشان "9–12" ما تتعكسش جوه سياق عربي */
-export function AgeNum({ value }: { value: string }) {
-  return (
-    <bdi dir="ltr" className="inline-block">
-      {value}
-    </bdi>
-  );
-}
-
-
-/**
- * بيحسّن صور Cloudinary (حجم + فورمات + جودة تلقائي).
- * أي رابط تاني (أو data URL) بيرجع زي ما هو.
- */
+/** بيحسّن صور Cloudinary، وأي رابط تاني بيرجع زي ما هو */
 export function cldUrl(url: string | undefined | null, width = 800): string {
   if (!url) return '';
   if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
@@ -91,6 +73,7 @@ const StageModal = memo(
     const tr = (ar: string, en: string) => (isAr ? ar : en);
     const [imgFailed, setImgFailed] = useState(false);
     const hasImg = !!stage.media_url && !imgFailed;
+    const title = isAr ? stage.title_ar : stage.title_en;
 
     useGSAP(
       () => {
@@ -137,23 +120,12 @@ const StageModal = memo(
 
     const ForwardArrow = isAr ? ArrowLeft : ArrowRight;
 
-    // بنبني النقط من بيانات المرحلة الموجودة (من غير ما نحتاج حقول جديدة في الموديل)
     const plat = stage.platform || tr('البرمجة', 'coding');
     const fallbackOutcomes = isAr
-      ? [
-          `تعلّم ${plat}`,
-          `${stage.projects_count} مشاريع عملية`,
-          `${stage.lessons_count} درس تفاعلي`,
-          'شهادة إتمام',
-        ]
-      : [
-          `Learn ${plat}`,
-          `${stage.projects_count} hands-on projects`,
-          `${stage.lessons_count} interactive lessons`,
-          'Completion certificate',
-        ];
+      ? [`تعلّم ${plat}`, `${stage.projects_count} مشاريع عملية`, `${stage.lessons_count} درس تفاعلي`, 'شهادة إتمام']
+      : [`Learn ${plat}`, `${stage.projects_count} hands-on projects`, `${stage.lessons_count} interactive lessons`, 'Completion certificate'];
     const customOutcomes = isAr ? stage.outcomes_ar : stage.outcomes_en;
-    const outcomes = customOutcomes && customOutcomes.length > 0 ? customOutcomes : fallbackOutcomes;
+    const outcomes = customOutcomes?.length ? customOutcomes : fallbackOutcomes;
 
     const stats = [
       { value: stage.duration, label: tr('المدة', 'Duration') },
@@ -161,72 +133,73 @@ const StageModal = memo(
       { value: String(stage.projects_count), label: tr('مشاريع', 'projects') },
     ];
 
-    const tile = TILE_COLORS[index % TILE_COLORS.length];
-    const { num: ageNum, unit: ageUnit } = splitAge(ageLabel);
+    const { num: ageNum, unit: ageUnit } = parseAge(ageLabel, isAr);
 
     return (
       <div
         ref={modalRef}
         dir={isAr ? 'rtl' : 'ltr'}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[#00141A]/75 p-3 backdrop-blur-sm sm:p-5"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-5"
         onClick={handleClose}
       >
         <div
           ref={contentRef}
           role="dialog"
           aria-modal="true"
-          aria-label={isAr ? stage.title_ar : stage.title_en}
-          className="relative flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-y-auto rounded-[28px] bg-[#FFF3E0] shadow-2xl dark:bg-[#0d1d24] md:min-h-[520px] md:flex-row md:overflow-hidden"
+          aria-label={title}
+          className="relative flex max-h-[92vh] w-full max-w-[1040px] flex-col overflow-y-auto rounded-[28px] bg-white shadow-2xl dark:bg-darklight md:min-h-[520px] md:flex-row md:overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* ═════════ Visual side ═════════ */}
-          <div
-            dir="ltr"
-            className={`relative flex shrink-0 flex-col justify-between overflow-hidden p-7 md:h-auto md:w-[36.7%] ${hasImg ? 'h-80' : 'h-64'}`}
-            style={{ backgroundColor: tile, color: INK }}
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label={tr('إغلاق', 'Close')}
+            className="absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white transition hover:bg-black/60"
           >
-            {/* الدايرة الكبيرة (بتدخل جوه البانل من فوق الشمال) */}
+            <X className="h-4 w-4" />
+          </button>
+
+          {/* ═════════ الصورة ═════════ */}
+          <div
+            className={`relative flex shrink-0 flex-col justify-between gap-5 overflow-hidden p-5 md:p-7 ${
+              hasImg ? 'md:w-[46%]' : 'min-h-[16rem] md:w-[36.7%]'
+            } ${PANELS[index % PANELS.length]}`}
+          >
             <span
               aria-hidden
-              className="pointer-events-none absolute -left-[90px] -top-[70px] h-[300px] w-[300px] rounded-full bg-white/30"
+              className="pointer-events-none absolute -left-[90px] -top-[70px] h-[300px] w-[300px] rounded-full bg-white/20"
             />
-            {hasImg ? (
-              /* صورة المرحلة جاية من الباك (media_url) */
-              <div className="relative flex min-h-0 flex-1 items-center justify-center pb-5 pt-1 md:pb-6">
-                <div className="relative h-full w-full overflow-hidden rounded-2xl border-[3px] border-white/80 bg-white/40 shadow-[0_10px_24px_-8px_rgba(0,48,58,0.45)] md:max-h-[300px]">
-                  <img
-                    src={cldUrl(stage.media_url, 900)}
-                    alt={isAr ? stage.title_ar : stage.title_en}
-                    loading="lazy"
-                    decoding="async"
-                    onError={() => setImgFailed(true)}
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                </div>
-              </div>
-            ) : (
-              <span
-                aria-hidden
-                className="relative flex flex-1 select-none items-center justify-center text-7xl font-black md:text-[88px]"
-              >
-                {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
-              </span>
-            )}
+            <div className="relative flex flex-1 items-center justify-center">
+              {hasImg ? (
+                /* الصورة كاملة من غير قص */
+                <img
+                  src={cldUrl(stage.media_url, 1200)}
+                  alt={title}
+                  decoding="async"
+                  onError={() => setImgFailed(true)}
+                  className="block h-auto max-h-[55vh] w-full rounded-2xl object-contain shadow-lg"
+                />
+              ) : (
+                <span aria-hidden dir="ltr" className="select-none text-7xl font-black md:text-[88px]">
+                  {STAGE_GLYPHS[index % STAGE_GLYPHS.length]}
+                </span>
+              )}
+            </div>
 
-            <div dir={isAr ? 'rtl' : 'ltr'} className="relative">
+            <div className="relative">
               <span className="inline-flex rounded-full bg-[#00303A] px-3 py-1 text-xs font-black text-white">
                 <AgeNum value={ageNum} />
                 {ageUnit && <span className="ms-1">{ageUnit}</span>}
               </span>
-              <h3 className="mt-3 text-3xl font-black leading-tight md:text-[32px]">
-                {isAr ? stage.title_ar : stage.title_en}
+              <h3 style={{ color: 'inherit' }} className="mt-3 text-3xl font-black leading-tight">
+                {title}
               </h3>
             </div>
           </div>
 
-          {/* ═════════ Content side ═════════ */}
-          <div className="relative flex flex-1 flex-col p-6 text-[#00303A] dark:text-white sm:px-9 sm:pb-9 sm:pt-10">
-            <p className="text-[15px] leading-7 text-[#00303A]/70 dark:text-darkmuted">
+          {/* ═════════ التفاصيل ═════════ */}
+          <div className="relative flex flex-1 flex-col p-6 text-secondary dark:text-white sm:px-9 sm:pb-9 sm:pt-14 md:min-h-0 md:overflow-y-auto">
+            <p className="text-[15px] leading-7 text-secondary/80 dark:text-darkmuted">
               {isAr ? stage.description_ar : stage.description_en}
             </p>
 
@@ -234,7 +207,7 @@ const StageModal = memo(
             <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {outcomes.map((o, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm font-extrabold">
-                  <Check className="h-4 w-4 shrink-0 text-[#00303A] dark:text-white" strokeWidth={3} />
+                  <Check className="h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
                   <span>{o}</span>
                 </li>
               ))}
@@ -242,14 +215,12 @@ const StageModal = memo(
 
             <dl className="mt-5 grid grid-cols-3 gap-3">
               {stats.map((s, i) => (
-                <div
-                  key={i}
-                  className="rounded-2xl bg-white px-2 py-4 text-center dark:bg-white/10"
-                >
-                  <dd className="text-xl font-black tabular-nums sm:text-[22px]">{s.value}</dd>
-                  <dt className="mt-0.5 text-xs font-extrabold text-[#00303A]/65 dark:text-darkmuted">
-                    {s.label}
-                  </dt>
+                <div key={i} className="rounded-2xl bg-IcyBreeze px-2 py-4 text-center dark:bg-white/10">
+                  <dd className="text-xl font-black tabular-nums sm:text-[22px]">
+                    {/* bdi عشان "30 Weeks" ما تتقلبش */}
+                    <bdi>{s.value}</bdi>
+                  </dd>
+                  <dt className="mt-0.5 text-xs font-extrabold text-secondary/70 dark:text-darkmuted">{s.label}</dt>
                 </div>
               ))}
             </dl>
@@ -258,12 +229,12 @@ const StageModal = memo(
               <button
                 type="button"
                 onClick={() => onEnroll(stage)}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#FF6700] px-6 py-[18px] text-lg font-black text-[#00303A] transition hover:bg-[#e65c00] active:scale-[0.99]"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-[18px] text-lg font-black text-white transition hover:bg-[#e65c00] active:scale-[0.99]"
               >
                 {t('curriculum.enrollNow') || tr('اشترك الآن', 'Enroll now')}
                 <ForwardArrow className="h-5 w-5" strokeWidth={3} />
               </button>
-              <p className="mt-2.5 text-center text-xs font-extrabold text-[#00303A]/70 dark:text-darkmuted">
+              <p className="mt-2.5 text-center text-xs font-extrabold text-secondary/70 dark:text-darkmuted">
                 {t('curriculum.freeTrial') || tr('متاح حصة تجريبية مجانية', 'Free trial session available')}
               </p>
             </div>

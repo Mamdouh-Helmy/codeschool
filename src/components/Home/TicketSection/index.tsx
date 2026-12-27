@@ -84,7 +84,7 @@ const TicketSection = () => {
   };
 
   return (
-    <section className="dark:bg-darkmode pt-0">
+    <section className="dark:bg-darkmode bg-white pt-0">
       <Toaster position="top-center" />
       <div className="container">
         <div className="bg-gradient-to-r from-primary to-primary/80 relative md:mx-auto mx-0 overflow-hidden py-0 rounded-22 lg:-mb-48 dark:lg:-mb-48 md:mt-16 mt-8">
